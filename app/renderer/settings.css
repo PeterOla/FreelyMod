@@ -1,0 +1,61 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  background: #1b1b1b;
+  color: #e6e6e6;
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13px;
+}
+
+form { display: flex; flex-direction: column; height: 100%; padding: 18px 22px 0; overflow-y: auto; }
+
+header { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+header img { width: 44px; height: 44px; }
+h1 { font-size: 17px; font-weight: 600; }
+header p { color: #a0a0a0; font-size: 12px; }
+
+section { padding: 12px 0; border-top: 1px solid #2c2c2c; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #E8A44A; margin-bottom: 8px; }
+
+label { display: block; color: #c4c4c4; margin: 8px 0 4px; }
+
+input[type="text"], input[type="password"], select {
+  width: 100%;
+  background: #262626;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  color: #f0f0f0;
+  font: inherit;
+  padding: 7px 9px;
+}
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid #E8A44A; outline-offset: 1px; }
+
+.hint { color: #a0a0a0; font-size: 12px; line-height: 1.45; margin-top: 5px; }
+
+.row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.value { flex: 1; color: #f0f0f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.check { display: flex; align-items: center; gap: 8px; margin-top: 0; color: #e6e6e6; }
+.check input { width: 16px; height: 16px; accent-color: #E8A44A; }
+
+button {
+  background: #2a2a2a;
+  border: 1px solid #444;
+  border-radius: 6px;
+  color: #f0f0f0;
+  font: inherit;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+button:hover { background: #343434; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: #E8A44A; border-color: #E8A44A; color: #1b1b1b; font-weight: 600; min-width: 84px; }
+button.primary:hover { background: #f0b463; }
+
+/* Save stays in view however long the form gets. */
+footer { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 12px 0 16px; border-top: 1px solid #2c2c2c; position: sticky; bottom: 0; background: #1b1b1b; }
+#message { flex: 1; font-size: 12px; color: #8fd693; overflow-wrap: anywhere; }
+#message.error { color: #ffb4a8; }
+
+[hidden] { display: none !important; }

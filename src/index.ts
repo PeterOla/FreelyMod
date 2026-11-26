@@ -17,7 +17,7 @@ import type { AudioSource } from "./services/config.js";
 
 const program = new Command();
 
-program.name("freely").description("AI screen assistant");
+program.name("freelymod").description("AI screen assistant");
 
 async function ensureDevice() {
   const configDir = join(homedir(), ".config", "freely");

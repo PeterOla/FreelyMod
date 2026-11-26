@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:" />
+    <title>FreelyMod — Answer</title>
+    <link rel="stylesheet" href="overlay.css" />
+  </head>
+  <body>
+    <div class="overlay">
+      <div class="titlebar">
+        <div class="titlebar-left">
+          <img src="assets/star_freely.png" alt="" />
+          <span>Freely<b>Mod</b></span>
+        </div>
+        <div class="titlebar-right">
+          <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">⚙</button>
+          <button class="icon-btn" id="minBtn" aria-label="Collapse" title="Collapse">—</button>
+          <button class="icon-btn" id="closeBtn" aria-label="Hide" title="Hide (Ctrl+Alt+H)">✕</button>
+        </div>
+      </div>
+
+      <div class="body">
+        <div id="messages" class="messages scroll">
+          <div class="empty-state" id="emptyState">
+            <img src="assets/audio_orange.png" alt="" />
+            <p class="title">Waiting for a question…</p>
+            <p class="sub">Answers appear here when someone speaks, or type a question below.</p>
+          </div>
+        </div>
+      </div>
+
+      <form class="footer" id="askForm">
+        <input class="ask-input" id="askInput" type="text" placeholder="Ask anything…" aria-label="Ask a question" autocomplete="off" />
+        <button class="btn" type="button" id="shotBtn" title="Answer what is on screen (Ctrl+Alt+S)">Screen</button>
+        <button class="btn" type="button" id="copyBtn" title="Copy answers">Copy</button>
+      </form>
+      <div class="resize-handle"></div>
+    </div>
+    <script src="overlay.js"></script>
+  </body>
+</html>

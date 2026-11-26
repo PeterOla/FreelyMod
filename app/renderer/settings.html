@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:" />
+    <title>FreelyMod settings</title>
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <form id="form">
+      <header>
+        <img src="assets/star_freely.png" alt="" />
+        <div>
+          <h1>FreelyMod</h1>
+          <p id="version"></p>
+        </div>
+      </header>
+
+      <section>
+        <h2>AI provider</h2>
+        <label for="provider">Provider</label>
+        <select id="provider" required>
+          <option value="openai">OpenAI</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="anthropic">Anthropic (Claude)</option>
+          <option value="gemini">Google Gemini</option>
+        </select>
+
+        <label for="apiKey">API key</label>
+        <input id="apiKey" type="password" autocomplete="off" spellcheck="false" />
+        <p class="hint" id="keyHint"></p>
+
+        <label for="model">Model</label>
+        <input id="model" type="text" list="models" autocomplete="off" spellcheck="false" required />
+        <datalist id="models"></datalist>
+      </section>
+
+      <section>
+        <h2>Audio</h2>
+        <label for="audioSource">Listen to</label>
+        <select id="audioSource">
+          <option value="system">Computer audio (the other person on a call)</option>
+          <option value="mic">Microphone</option>
+          <option value="both">Computer audio and microphone</option>
+        </select>
+
+        <div id="micRow">
+          <label for="mic">Microphone</label>
+          <select id="mic"></select>
+        </div>
+      </section>
+
+      <section>
+        <h2>Your background</h2>
+        <p class="hint">A CV or notes (PDF or text) so answers sound like you. It stays on this computer and is sent to your AI provider with each question.</p>
+        <div class="row">
+          <span id="cvName" class="value"></span>
+          <button type="button" id="pickCv">Choose file…</button>
+          <button type="button" id="removeCv">Remove</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Privacy</h2>
+        <label class="check">
+          <input type="checkbox" id="hideFromCapture" />
+          <span>Hide the overlay from screen sharing and recordings</span>
+        </label>
+        <p class="hint">Speech is transcribed on this computer. Only the transcript text, and screenshots you ask for, go to your AI provider.</p>
+      </section>
+
+      <footer>
+        <p id="message" role="status"></p>
+        <button type="button" id="dataDir">Data folder</button>
+        <button type="submit" class="primary" id="save">Save</button>
+      </footer>
+    </form>
+    <script src="settings.js"></script>
+  </body>
+</html>

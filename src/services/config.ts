@@ -1,19 +1,39 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { CONFIG_DIR, CONFIG_PATH } from "./paths.js";
 
-const CONFIG_DIR = join(homedir(), ".config", "freely");
-const CONFIG_PATH = join(CONFIG_DIR, "config.json");
+export type Provider = "gemini" | "anthropic" | "openai" | "openrouter";
 
-export type Provider = "gemini" | "anthropic" | "openai";
+export type AudioSourceMode = "system" | "mic" | "both";
 
 export interface AppConfig {
   device?: string;
   provider?: Provider;
   apiKey?: string;
   model?: string;
+  /** Desktop app: which audio to listen to. */
+  audioSource?: AudioSourceMode;
+  /** Desktop app: chosen microphone (empty = system default). */
+  micDeviceId?: string;
+  /** Desktop app: keep the overlay out of screen shares and recordings (default on). */
+  hideFromCapture?: boolean;
+}
+
+/**
+ * Optional at-rest protection for the API key. The desktop shell installs a codec
+ * backed by the operating system's credential store; without one the key is kept
+ * as plain text, as in the terminal build.
+ */
+export interface SecretCodec {
+  encrypt(plain: string): string;
+  decrypt(cipher: string): string;
+}
+
+let secretCodec: SecretCodec | null = null;
+
+export function setSecretCodec(codec: SecretCodec | null): void {
+  secretCodec = codec;
 }
 
 export interface AudioSource {
@@ -47,7 +67,18 @@ export function listAudioSources(): AudioSource[] {
 export async function loadConfig(): Promise<AppConfig> {
   try {
     const raw = await readFile(CONFIG_PATH, "utf-8");
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (typeof parsed.apiKeyEnc === "string") {
+      if (secretCodec) {
+        try {
+          parsed.apiKey = secretCodec.decrypt(parsed.apiKeyEnc);
+        } catch {
+          // Key was protected under another Windows account; ask for it again.
+        }
+      }
+      delete parsed.apiKeyEnc;
+    }
+    return parsed;
   } catch {
     return {};
   }
@@ -55,9 +86,14 @@ export async function loadConfig(): Promise<AppConfig> {
 
 export async function saveConfig(partial: Partial<AppConfig>): Promise<AppConfig> {
   const existing = await loadConfig();
-  const updated = { ...existing, ...partial };
+  const updated: AppConfig = { ...existing, ...partial };
+  const onDisk: Record<string, unknown> = { ...updated };
+  if (secretCodec && updated.apiKey) {
+    onDisk.apiKeyEnc = secretCodec.encrypt(updated.apiKey);
+    delete onDisk.apiKey;
+  }
   await mkdir(CONFIG_DIR, { recursive: true });
-  await writeFile(CONFIG_PATH, JSON.stringify(updated, null, 2) + "\n");
+  await writeFile(CONFIG_PATH, JSON.stringify(onDisk, null, 2) + "\n");
   return updated;
 }
 

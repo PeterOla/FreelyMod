@@ -7,7 +7,7 @@ export const ui = {
   showBanner,
   showStatus,
   renderResponse: (text: string) => {
-    console.log(chalk.bold('\nFreely >\n'));
+    console.log(chalk.bold('\nFreelyMod >\n'));
     console.log(renderMarkdown(text));
   },
   renderError: (msg: string) => console.log(chalk.red(`Error: ${msg}`)),

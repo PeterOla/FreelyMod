@@ -8,3 +8,7 @@ secrets/
 *.tgz
 *.AppImage
 *linux-x64
+# FreelyMod desktop build
+build/
+release/
+vendor/

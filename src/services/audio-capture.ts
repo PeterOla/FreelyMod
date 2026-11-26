@@ -1,19 +1,16 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { askAI } from "./ai.js";
-import { eventBus } from "./daemon/sseServer.js";
+import { describeAiError, askAI } from "./ai.js";
+import { eventBus } from "./events.js";
 import { SYSTEM_PROMPT } from "./prompts.js";
 import { RmsVad } from "./vad.js";
 import { loadCvContext, buildSystemPrompt } from "./cv.js";
+import { loadConfig } from "./config.js";
+import { getHelperBinary, getWhisperCli, getWhisperModel } from "./paths.js";
 
-const HELPER_BINARY = path.join(os.homedir(), ".config", "freely", "bin", "audio-capture-helper");
-
-const WHISPER_CLI = path.join(os.homedir(), ".config", "freely", "bin", "whisper");
-const WHISPER_MODEL = path.join(os.homedir(), ".config", "freely", "models", "ggml-tiny.en.bin");
 
 const SAMPLE_RATE = 16000;
 const CHANNELS = 1;
@@ -64,17 +61,21 @@ function writeWav(data: Buffer, filePath: string): void {
 
 function transcribeFile(filePath: string): void {
   execFile(
-    WHISPER_CLI,
-    ["-m", WHISPER_MODEL, "-f", filePath, "-ng", "-nt", "--no-timestamps"],
-    { timeout: 30000, maxBuffer: 1024 * 1024 },
+    getWhisperCli(),
+    ["-m", getWhisperModel(), "-f", filePath, "-ng", "-nt", "-np"],
+    { timeout: 30000, maxBuffer: 1024 * 1024, windowsHide: true },
     (err, stdout) => {
       fs.unlink(filePath, () => {});
 
       if (err) {
         console.error("[whisper] failed:", err.message);
+        eventBus.emit("message", {
+          type: "error",
+          content: `Transcription failed: ${err.message}`,
+        });
         return;
       }
-      const text = stdout.trim();
+      const text = cleanTranscript(stdout);
       if (!text) return;
 
       console.log(text);
@@ -83,6 +84,16 @@ function transcribeFile(filePath: string): void {
       resetTurnTimer();
     },
   );
+}
+
+// whisper prints bracketed or parenthesised tags for non-speech ("[BLANK_AUDIO]",
+// "(keyboard clicking)"). They are not something anyone said, so drop them.
+function cleanTranscript(raw: string): string {
+  return raw
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function resetTurnTimer(): void {
@@ -100,8 +111,10 @@ function resetTurnTimer(): void {
     } catch (e) {
       eventBus.emit("message", {
         type: "error",
-        content: e instanceof Error ? e.message : String(e),
+        content: describeAiError(e),
       });
+    } finally {
+      eventBus.emit("message", { type: "ai-done" });
     }
   }, 2000);
 }
@@ -115,7 +128,7 @@ function flushSpeechSegment(): void {
   }
 
   const timestamp = Date.now();
-  const filePath = `/tmp/freely-audio-${timestamp}.wav`;
+  const filePath = path.join(os.tmpdir(), `freelymod-audio-${timestamp}.wav`);
   writeWav(speechBuffer, filePath);
   console.log(
     `[vad] wrote speech segment (${speechBuffer.length} bytes) -> ${filePath}`,
@@ -209,39 +222,61 @@ function resetSpeechState(): void {
   vad?.reset();
 }
 
+/**
+ * Start the speech pipeline without a capture process. The caller feeds it
+ * 16 kHz mono signed 16-bit PCM through pushPcm(). Used by the desktop app,
+ * which captures audio itself.
+ */
+export async function startPipeline(): Promise<void> {
+  await reloadCvContext();
+  vad = new RmsVad();
+  resetSpeechState();
+}
+
+export function pushPcm(data: Buffer): void {
+  if (!vad) return;
+  processPcmData(data);
+}
+
+export function stopPipeline(): void {
+  if (!vad) return;
+  if (segmentActive && speechFrameCount >= MIN_SPEECH_DURATION_FRAMES) {
+    flushSpeechSegment();
+  }
+  resetSpeechState();
+  vad = null;
+}
+
+export async function reloadCvContext(): Promise<void> {
+  try {
+    cvContext = await loadCvContext();
+  } catch (e) {
+    cvContext = "";
+    console.error("[cv] could not read background file:", e);
+  }
+}
+
 export async function startAudioCapture(): Promise<void> {
   if (child) {
     console.warn("audio-capture-helper already running");
     return;
   }
 
-  const configPath = path.join(
-    os.homedir(),
-    ".config",
-    "freely",
-    "config.json",
-  );
-  let device: string;
-  try {
-    const config = JSON.parse(await readFile(configPath, "utf-8"));
-    device = config.device;
-    if (!device) throw new Error();
-  } catch {
+  const device = (await loadConfig()).device;
+  if (!device) {
     throw new Error(
-      "No device configured. Run `freely` first to select an audio device.",
+      "No device configured. Run the app first to select an audio device.",
     );
   }
 
-  cvContext = await loadCvContext();
+  await reloadCvContext();
   if (cvContext) {
     console.log("[cv] loaded background context");
   } else {
-    console.log(
-      "[cv] No cv.txt or cv.pdf found in ~/.config/freely/.\n      Drop one there to inject your background into the AI context.",
-    );
+    console.log("[cv] No cv.txt or cv.pdf found; add one to give the AI your background.");
   }
 
-  child = spawn(HELPER_BINARY, [device], {
+  child = spawn(getHelperBinary(), [device], {
     stdio: ["ignore", "pipe", "inherit"],
   });
 

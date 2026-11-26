@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import { serve } from '@hono/node-server';
 import { execFile } from 'node:child_process';
-import { EventEmitter } from 'events';
+import { eventBus } from '../events.js';
 
-export const eventBus = new EventEmitter();
+export { eventBus };
 
 const app = new Hono();
 

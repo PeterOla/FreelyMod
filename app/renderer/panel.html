@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:" />
+    <title>FreelyMod — Listening</title>
+    <link rel="stylesheet" href="overlay.css" />
+  </head>
+  <body>
+    <div class="overlay" id="root">
+      <div class="titlebar">
+        <div class="titlebar-left">
+          <img src="assets/star_freely.png" alt="" />
+          <span>Freely<b>Mod</b></span>
+        </div>
+        <div class="titlebar-right">
+          <button class="icon-btn" id="minBtn" aria-label="Collapse" title="Collapse">—</button>
+          <button class="icon-btn" id="closeBtn" aria-label="Hide" title="Hide (Ctrl+Alt+H)">✕</button>
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <div class="waveform-row">
+          <div class="dot"></div>
+          <canvas id="waveform" width="75" height="32"></canvas>
+        </div>
+        <p class="listening-label" id="statusLabel">Starting…</p>
+        <p class="listening-detail" id="statusDetail"></p>
+        <div class="panel-actions">
+          <button class="btn" id="pauseBtn" title="Pause or resume listening (Ctrl+Alt+L)">Pause</button>
+        </div>
+
+        <hr class="divider" />
+
+        <p class="transcript-label">Transcript</p>
+        <div id="transcripts" class="transcripts scroll"></div>
+      </div>
+
+      <div class="resize-handle"></div>
+    </div>
+    <script src="panel.js"></script>
+  </body>
+</html>
