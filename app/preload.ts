@@ -13,6 +13,7 @@ const api: Api = {
   screenshot: (question) => ipcRenderer.send("screenshot", question),
   openSettings: () => ipcRenderer.send("settings:open"),
   toggleListening: () => ipcRenderer.send("listening:toggle"),
+  newSession: () => ipcRenderer.send("session:new"),
   requestStatus: () => ipcRenderer.send("status:request"),
   getSettings: () => ipcRenderer.invoke("settings:get"),
   saveSettings: (input) => ipcRenderer.invoke("settings:save", input),

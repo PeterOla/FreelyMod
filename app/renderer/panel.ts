@@ -32,6 +32,8 @@ api.onBus((message) => {
     appendTranscript(message.content);
   } else if (message.type === "error" && message.content.startsWith("Transcription failed")) {
     appendTranscript(message.content, true);
+  } else if (message.type === "session-reset") {
+    transcripts.replaceChildren();
   } else if (message.type === "level") {
     level = Math.max(message.value, level * 0.6);
   } else if (message.type === "status") {
@@ -45,6 +47,7 @@ api.onBus((message) => {
 });
 
 pauseBtn.addEventListener("click", () => api.toggleListening());
+document.getElementById("newBtn")?.addEventListener("click", () => api.newSession());
 api.requestStatus();
 
 // Bars follow the real input level, so a flat line means nothing is being heard.

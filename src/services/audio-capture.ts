@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describeAiError, askAI } from "./ai.js";
-import { eventBus } from "./events.js";
+import { eventBus, sessionRef } from "./events.js";
 import { SYSTEM_PROMPT } from "./prompts.js";
 import { RmsVad } from "./vad.js";
 import { loadCvContext, buildSystemPrompt } from "./cv.js";
@@ -60,12 +60,14 @@ function writeWav(data: Buffer, filePath: string): void {
 }
 
 function transcribeFile(filePath: string): void {
+  const session = sessionRef.id;
   execFile(
     getWhisperCli(),
     ["-m", getWhisperModel(), "-f", filePath, "-ng", "-nt", "-np"],
     { timeout: 30000, maxBuffer: 1024 * 1024, windowsHide: true },
     (err, stdout) => {
       fs.unlink(filePath, () => {});
+      if (session !== sessionRef.id) return;
 
       if (err) {
         console.error("[whisper] failed:", err.message);
@@ -104,17 +106,20 @@ function resetTurnTimer(): void {
     turnTimer = null;
     if (!text) return;
     const prompt = buildSystemPrompt(cvContext, SYSTEM_PROMPT);
+    const session = sessionRef.id;
     try {
       for await (const chunk of askAI(text, prompt)) {
+        if (session !== sessionRef.id) return;
         eventBus.emit("message", { type: "ai-chunk", content: chunk });
       }
     } catch (e) {
+      if (session !== sessionRef.id) return;
       eventBus.emit("message", {
         type: "error",
         content: describeAiError(e),
       });
     } finally {
-      eventBus.emit("message", { type: "ai-done" });
+      if (session === sessionRef.id) eventBus.emit("message", { type: "ai-done" });
     }
   }, 2000);
 }
@@ -230,6 +235,11 @@ function resetSpeechState(): void {
 export async function startPipeline(): Promise<void> {
   await reloadCvContext();
   vad = new RmsVad();
+  resetSpeechState();
+}
+
+/** Drop whatever was half heard, so a new session starts with nothing pending. */
+export function resetConversation(): void {
   resetSpeechState();
 }
 

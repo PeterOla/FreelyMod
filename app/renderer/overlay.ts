@@ -48,6 +48,12 @@ api.onBus((message) => {
   } else if (message.type === "error") {
     append("error-entry").textContent = message.content;
     scrollDown();
+  } else if (message.type === "session-reset") {
+    currentEntry = null;
+    currentText = "";
+    askInput.value = "";
+    if (emptyState) messages.replaceChildren(emptyState);
+    else messages.replaceChildren();
   }
 });
 
@@ -65,6 +71,7 @@ document.getElementById("shotBtn")?.addEventListener("click", () => {
   api.screenshot(question);
 });
 
+document.getElementById("newBtn")?.addEventListener("click", () => api.newSession());
 document.getElementById("settingsBtn")?.addEventListener("click", () => api.openSettings());
 
 copyBtn.addEventListener("click", async () => {

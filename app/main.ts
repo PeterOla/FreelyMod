@@ -21,12 +21,13 @@ import { analyzeScreenshot, askAI, describeAiError } from "../src/services/ai.js
 import {
   pushPcm,
   reloadCvContext,
+  resetConversation,
   startPipeline,
   stopPipeline,
 } from "../src/services/audio-capture.js";
 import { loadConfig, saveConfig, setSecretCodec, type AppConfig } from "../src/services/config.js";
 import { buildSystemPrompt, loadCvContext } from "../src/services/cv.js";
-import { eventBus } from "../src/services/events.js";
+import { eventBus, sessionRef } from "../src/services/events.js";
 import { CONFIG_DIR, CV_PDF, CV_TXT, setWhisperDir } from "../src/services/paths.js";
 import { SYSTEM_PROMPT } from "../src/services/prompts.js";
 import { setScreenshotImpl, takeScreenshot } from "../src/services/screenshot.js";
@@ -242,6 +243,20 @@ async function toggleListening(): Promise<void> {
   else await startListening();
 }
 
+// ---------------------------------------------------------------- sessions
+
+/**
+ * Start again with empty windows: clear the transcript and the answers, drop
+ * anything half heard, silence an answer that is still arriving, and listen.
+ */
+export async function newSession(): Promise<void> {
+  sessionRef.id++;
+  resetConversation();
+  sendToWindows({ type: "session-reset" });
+  showOverlays();
+  if (!listening) await startListening();
+}
+
 // ---------------------------------------------------------------- asking
 
 async function systemPrompt(): Promise<string> {
@@ -255,12 +270,16 @@ async function systemPrompt(): Promise<string> {
 }
 
 async function streamAnswer(chunks: AsyncGenerator<string>): Promise<void> {
+  const session = sessionRef.id;
   try {
-    for await (const chunk of chunks) emit({ type: "ai-chunk", content: chunk });
+    for await (const chunk of chunks) {
+      if (session !== sessionRef.id) return;
+      emit({ type: "ai-chunk", content: chunk });
+    }
   } catch (e) {
-    emit({ type: "error", content: describeAiError(e) });
+    if (session === sessionRef.id) emit({ type: "error", content: describeAiError(e) });
   } finally {
-    emit({ type: "ai-done" });
+    if (session === sessionRef.id) emit({ type: "ai-done" });
   }
 }
 
@@ -398,6 +417,11 @@ function rebuildTrayMenu(): void {
         click: toggleOverlays,
       },
       {
+        label: "New session",
+        accelerator: "Ctrl+Alt+N",
+        click: () => void newSession(),
+      },
+      {
         label: listening ? "Pause listening" : "Resume listening",
         accelerator: "Ctrl+Alt+L",
         click: () => void toggleListening(),
@@ -473,6 +497,7 @@ function registerIpc(): void {
   );
   ipcMain.on("settings:open", openSettings);
   ipcMain.on("listening:toggle", () => void toggleListening());
+  ipcMain.on("session:new", () => void newSession());
   ipcMain.on("status:request", sendStatus);
   ipcMain.on("data-dir:open", () => void shell.openPath(CONFIG_DIR));
 
@@ -578,6 +603,7 @@ async function start(): Promise<void> {
     "Ctrl+Alt+H": globalShortcut.register("Control+Alt+H", toggleOverlays),
     "Ctrl+Alt+L": globalShortcut.register("Control+Alt+L", () => void toggleListening()),
     "Ctrl+Alt+S": globalShortcut.register("Control+Alt+S", () => void screenshotAndAsk("")),
+    "Ctrl+Alt+N": globalShortcut.register("Control+Alt+N", () => void newSession()),
   };
   const taken = Object.entries(shortcuts).filter(([, ok]) => !ok).map(([keys]) => keys);
   if (taken.length) {
@@ -599,6 +625,7 @@ async function start(): Promise<void> {
     captureScreenTo,
     saveSettings,
     openSettings,
+    newSession,
     shortcuts,
     stats,
     status: () => ({ listening, captureState, captureDetail }),

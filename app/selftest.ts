@@ -8,6 +8,7 @@
 //   FREELYMOD_TEST_SAVE     "1" to save settings with a made-up key first (never use with real settings)
 //   FREELYMOD_TEST_ANSWER   "1" to show a made-up answer in the overlay
 //   FREELYMOD_TEST_FORM     "1" to fill in and submit the Settings page with a made-up key
+//   FREELYMOD_TEST_NEW      seconds after start at which to start a new session
 //   FREELYMOD_TEST_SECONDS  how long to run before writing results and quitting
 import { loadCvContext } from "../src/services/cv.js";
 import type { BrowserWindow } from "electron";
@@ -24,6 +25,7 @@ interface Context {
   captureScreenTo(filename: string): Promise<void>;
   saveSettings(input: SettingsInput): Promise<unknown>;
   openSettings(): void;
+  newSession(): Promise<void>;
   shortcuts: Record<string, boolean>;
   stats: { pcmBytes: number; levelMax: number };
   status(): unknown;
@@ -153,6 +155,9 @@ export function runSelfTest(ctx: Context): void {
       }, 2500);
     }, 500);
   }
+
+  const newAt = Number(process.env.FREELYMOD_TEST_NEW ?? "0");
+  if (newAt > 0) setTimeout(() => void ctx.newSession(), newAt * 1000);
 
   const question = process.env.FREELYMOD_TEST_ASK;
   if (question) setTimeout(() => void ctx.ask(question), 1500);

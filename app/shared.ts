@@ -7,7 +7,8 @@ export type BusMessage =
   | { type: "ai-done" }
   | { type: "error"; content: string }
   | { type: "status"; listening: boolean; state: CaptureState; detail: string }
-  | { type: "level"; value: number };
+  | { type: "level"; value: number }
+  | { type: "session-reset" };
 
 export type CaptureState = "starting" | "listening" | "paused" | "error";
 
@@ -58,6 +59,7 @@ export interface Api {
   screenshot(question: string): void;
   openSettings(): void;
   toggleListening(): void;
+  newSession(): void;
   requestStatus(): void;
   getSettings(): Promise<SettingsState>;
   saveSettings(input: SettingsInput): Promise<SettingsState>;

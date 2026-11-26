@@ -30,6 +30,7 @@ computer, encrypted with your Windows account.
 | `Ctrl+Alt+H` | Show or hide the overlay |
 | `Ctrl+Alt+L` | Pause or resume listening |
 | `Ctrl+Alt+S` | Answer what is on screen |
+| `Ctrl+Alt+N` | New session: clear the transcript and answers and start again |
 | Tray icon | The same actions, plus Settings and Quit |
 
 By default it listens to the computer's audio (the other person on a call). In
