@@ -2,7 +2,13 @@
   "name": "freelymod",
   "productName": "FreelyMod",
   "version": "1.0.0",
-  "description": "Desktop AI conversation assistant with local transcription and a capture-proof overlay",
+  "description": "Free AI overlay for Windows meetings and interview practice with local Whisper transcription and live suggestions.",
+  "homepage": "https://peterola.github.io/FreelyMod/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PeterOla/FreelyMod.git"
+  },
+  "bugs": "https://github.com/PeterOla/FreelyMod/issues",
   "author": "PeterOla",
   "license": "MIT",
   "private": true,
@@ -17,7 +23,7 @@
     "cli": "tsx src/index.ts"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12.0"
   },
   "dependencies": {
     "pdf-parse-debugging-disabled": "^1.1.1"

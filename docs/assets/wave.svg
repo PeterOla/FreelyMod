@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 740" fill="none">
+  <defs>
+    <linearGradient id="tone">
+      <stop stop-color="#00a7ad" stop-opacity="0"/>
+      <stop offset=".18" stop-color="#00abb7" stop-opacity=".6"/>
+      <stop offset=".47" stop-color="#1bbcc4" stop-opacity=".8"/>
+      <stop offset=".6" stop-color="#eea412"/>
+      <stop offset=".85" stop-color="#ffbd2e"/>
+      <stop offset="1" stop-color="#f4a51b" stop-opacity=".4"/>
+    </linearGradient>
+    <path id="strand" stroke="url(#tone)" d="M0 0C124 0 215 337 409 272S605-288 798-288 954 2 1030-16"/>
+    <g id="bundle">
+      <use href="#strand"/>
+      <use href="#strand" transform="rotate(1 500 0) scale(1 .986)"/>
+      <use href="#strand" transform="rotate(2 500 0) scale(1 .972)"/>
+      <use href="#strand" transform="rotate(3 500 0) scale(1 .958)"/>
+      <use href="#strand" transform="rotate(4 500 0) scale(1 .944)"/>
+      <use href="#strand" transform="rotate(5 500 0) scale(1 .93)"/>
+    </g>
+  </defs>
+  <g transform="translate(0 370)" stroke-width="1.25">
+    <use href="#bundle"/>
+    <use href="#bundle" transform="rotate(6 500 0) scale(1 .916)"/>
+    <use href="#bundle" transform="rotate(12 500 0) scale(1 .832)"/>
+    <use href="#bundle" transform="rotate(18 500 0) scale(1 .748)"/>
+    <use href="#bundle" transform="rotate(24 500 0) scale(1 .664)"/>
+    <use href="#bundle" transform="rotate(30 500 0) scale(1 .58)"/>
+  </g>
+</svg>

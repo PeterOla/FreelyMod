@@ -1,71 +1,79 @@
-# FreelyMod
+# FreelyMod – Free AI overlay for Windows
 
-A private AI assistant for calls and interviews on Windows. It listens to the
-conversation, transcribes it on your computer, and shows a suggested answer in a
-small overlay that screen sharing and recordings do not capture.
+FreelyMod is a **free, open-source alternative to Cluely and LockedIn AI** for meetings, calls and interview practice. One floating window shows a live English transcript. A second suggests a reply as the speaker pauses, so you can keep the call in view.
 
-FreelyMod is a Windows desktop build of [Freely](https://github.com/KMalek101/Freely)
-by Kaouche Malek (MIT). The original README is kept in
-[README.upstream.md](README.upstream.md).
+**[Download for Windows x64](https://github.com/PeterOla/FreelyMod/releases/download/v1.0.0/FreelyMod-Setup-1.0.0.exe)** · [Release notes](https://github.com/PeterOla/FreelyMod/releases/latest) · [Website and FAQ](https://peterola.github.io/FreelyMod/) · [Build from source](#build-from-source)
 
-## Install
+The app, overlay and local Whisper transcription are free. **AI replies require your own API key** from OpenAI, OpenRouter, Anthropic or Google Gemini. Your provider may charge for usage.
 
-Run `release/FreelyMod-Setup-<version>.exe`. It installs for the current user,
-with no administrator rights, and adds a Start menu and desktop shortcut. The
-installer is not code-signed, so Windows SmartScreen may ask you to confirm
-("More info" → "Run anyway").
+[![FreelyMod on Windows showing a mock interview question in the transcript panel and a suggested answer about automating a weekly report](docs/assets/preview.png)](https://peterola.github.io/FreelyMod/)
 
-## First run
+## Install and try it
 
-Settings opens on first start. The default is OpenAI with `gpt-5.4-mini`, the fastest choice; OpenRouter,
-Anthropic and Google Gemini are also available. Paste your own API key. The key is stored on this
-computer, encrypted with your Windows account.
+1. Run `FreelyMod-Setup-1.0.0.exe` from [GitHub Releases](https://github.com/PeterOla/FreelyMod/releases/tag/v1.0.0). It installs for your Windows account without administrator rights and includes the English speech model. The installer is unsigned, so Windows may show a warning.
+2. Open FreelyMod. In **Settings**, choose your AI provider, enter its API key and select a model.
+3. Under **Listen to**, choose **Microphone** to practise alone, **Computer audio** to hear the other side of a call, or both. Click **Save**.
+4. With the microphone selected, ask “Tell me about a task you automated at work.” Pause for a moment. Look for your words in the transcript panel and a suggested answer in the overlay.
 
-## Using it
+Listening starts when the app opens. Get permission before transcribing a conversation and follow the rules of your meeting or interview.
 
-| | |
-|---|---|
-| Transcript panel (top left) | Shows what was heard and whether it is listening |
-| Answer overlay (top right) | Shows the answer; type a question, or press **Screen** to ask about what is on screen |
-| `Ctrl+Alt+H` | Show or hide the overlay |
+<details>
+<summary>Verify the v1.0.0 download in PowerShell</summary>
+
+From the folder containing the installer, run the following command.
+
+```powershell
+Get-FileHash .\FreelyMod-Setup-1.0.0.exe -Algorithm SHA256
+```
+
+The SHA-256 for the release asset is `d9958d401ac9d391180c7610afaf6e020e8717452cf62ab4b827b9fcc537a7d9`.
+
+</details>
+
+## Using the overlay
+
+- **Type a question** in the answer window and press Enter. You can do this while listening is paused.
+- **Ask about your screen** with a model that accepts images. Type a question and click **Screen** to send a screenshot of the display under your pointer.
+- **Add your own context** in **Settings → Your background**. Choose a CV or notes in PDF, plain text or Markdown. For interview practice, try a short list of projects and results.
+- **Start fresh** with **New session**. This clears both panels and resumes listening.
+
+### Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
 | `Ctrl+Alt+L` | Pause or resume listening |
-| `Ctrl+Alt+S` | Answer what is on screen |
-| `Ctrl+Alt+N` | New session: clear the transcript and answers and start again |
-| Tray icon | The same actions, plus Settings and Quit |
+| `Ctrl+Alt+H` | Show or hide the windows without changing listening |
+| `Ctrl+Alt+S` | Ask about the current screen |
+| `Ctrl+Alt+N` | Start a new session |
 
-By default it listens to the computer's audio (the other person on a call). In
-Settings you can switch to the microphone, or both, and add a CV or notes file so
-answers draw on your background.
+If another app uses a shortcut, right-click the FreelyMod tray icon. You can also open **Settings**, find the data folder or quit from that menu.
 
-## Privacy
+## Privacy and data
 
-- Speech is transcribed locally with whisper.cpp. Audio never leaves the computer.
-- The transcript text, your CV text, and any screenshot you ask for are sent to the
-  AI provider you chose, using your key.
-- Everything the app stores is in `%APPDATA%\FreelyMod`.
+- **On your PC** – [whisper.cpp](https://github.com/ggml-org/whisper.cpp) transcribes audio locally with the `tiny.en` model. The app writes temporary audio clips and removes them after transcription.
+- **At your AI provider** – After a pause, the app automatically sends the transcribed speech for a reply. Your provider also receives typed questions, any CV or notes text you added and screenshots you request. Raw audio stays on your PC.
+- **Saved settings** – FreelyMod stores settings and a copy of your background file under `%APPDATA%\FreelyMod`. Settings shows when Windows account encryption protects the API key. If encryption is unavailable, the key is stored in plain text.
+- **Screen sharing** – FreelyMod asks Windows to exclude the overlay from screen captures by default. Test this with your sharing software before relying on it.
 
 ## Build from source
 
-Needs Node.js 22 or later.
+Use 64-bit Windows, Git and Node.js **22.12.0 or later**. In PowerShell, run the following commands.
 
 ```powershell
-npm install
-npm run start   # build and run
-npm run dist    # build release/FreelyMod-Setup-<version>.exe
+git clone https://github.com/PeterOla/FreelyMod.git
+cd FreelyMod
+npm ci
+npm run fetch-whisper
+npm run typecheck
+npm start
 ```
 
-`npm run dist` downloads whisper.cpp and the `tiny.en` speech model into
-`vendor/whisper` the first time.
+`npm run fetch-whisper` downloads the Windows speech engine and model into `vendor/whisper/`. To create an installer under `release/`, quit the app from the tray and run `npm run dist`.
 
-## What changed from Freely
+The Windows app uses Electron. Its windows and settings live in [app/](app/), and the speech and AI services live in [src/services/](src/services/). The original terminal and Tauri sources remain available for reference.
 
-- Electron desktop app in `app/` instead of the terminal daemon and Tauri overlay
-  (the upstream sources remain in `src/` and `overlay/`).
-- Windows audio capture (computer audio and microphone), bundled whisper.cpp, and
-  screen capture, replacing the Linux-only tools.
-- A Settings window instead of terminal setup; the API key is encrypted at rest.
-- Errors are shown in the overlay, and non-speech noise tags are not sent as questions.
+## Support and licence
 
-## Licence
+[Report an issue](https://github.com/PeterOla/FreelyMod/issues) with your app and Windows versions and steps to reproduce it. Remove API keys, private transcripts and personal files before posting.
 
-MIT. See [LICENSE](LICENSE).
+FreelyMod is based on [Freely](https://github.com/KMalek101/Freely) by Kaouche Malek. See the [upstream README](README.upstream.md) and [MIT licence](LICENSE).

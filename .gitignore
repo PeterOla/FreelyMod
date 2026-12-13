@@ -1,5 +1,11 @@
 node_modules
 .env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+*.pem
 dist/
 screenshots
 target/
@@ -12,3 +18,8 @@ secrets/
 build/
 release/
 vendor/
+# Local app data if FREELYMOD_CONFIG_DIR points into the checkout
+/config.json
+/cv.txt
+/cv.pdf
+freelymod-audio-*.wav
