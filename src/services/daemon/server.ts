@@ -17,7 +17,7 @@ const SOCKET_PATH =
 
 export async function startDaemon() {
   startSseServer();
-  await startAudioCapture();
+  await startAudioCapture(askAI);
 
   process.on("SIGINT", () => {
     stopAudioCapture();
@@ -86,10 +86,11 @@ async function handleScreenshotTrigger(args: string[], cvContext: string) {
     const screenshotPath = await takeScreenshot();
 
     const question = args[0] || "";
-    const prompt = buildSystemPrompt(cvContext, SYSTEM_PROMPT);
-    for await (const chunk of analyzeScreenshot(screenshotPath, question, prompt)) {
-      eventBus.emit("message", { type: "ai-chunk", content: chunk });
-    }
+    try {
+      for await (const chunk of analyzeScreenshot(screenshotPath, question, cvContext)) {
+        eventBus.emit("message", { type: "ai-chunk", content: chunk });
+      }
+    } finally { await fs.promises.unlink(screenshotPath).catch(() => {}); }
   } catch (e) {
     eventBus.emit("message", { type: "error", content: e instanceof Error ? e.message : String(e) });
   }

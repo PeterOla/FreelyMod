@@ -1,9 +1,9 @@
-// Hidden page that hears the computer. It captures system audio (what the other
+// The overlay captures system audio (what the other
 // person says on a call), the microphone, or both, and hands 16 kHz PCM to the
 // main process. Nothing is recorded to disk here and nothing is played back.
 import type { CaptureRequest } from "../shared.js";
 
-const api = window.freelymod;
+const api = window.saykite;
 
 let context: AudioContext | null = null;
 let streams: MediaStream[] = [];

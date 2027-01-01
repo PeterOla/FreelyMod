@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["./**/*.ts", "../src/pdf-parse.d.ts"]
+  "include": ["./**/*.ts", "../tests/*.ts", "../src/pdf-parse.d.ts"]
 }

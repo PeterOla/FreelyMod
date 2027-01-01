@@ -2,6 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { CONFIG_DIR, CONFIG_PATH } from "./paths.js";
+import type { ModelMode } from "./model-routing.js";
 
 export type Provider = "gemini" | "anthropic" | "openai" | "openrouter";
 
@@ -11,13 +12,23 @@ export interface AppConfig {
   device?: string;
   provider?: Provider;
   apiKey?: string;
+  accessEnc?: string | undefined;
+  googleEmailEnc?: string | undefined;
+  /** Opt-in Windows installation only. No provider key in the installer. */
+  localOpenRouter?: { model: string; keyEnc: string } | undefined;
+  localModelMode?: ModelMode | undefined;
   model?: string;
   /** Desktop app: which audio to listen to. */
   audioSource?: AudioSourceMode;
+  replySpeed?: "fast" | "balanced" | "relaxed";
   /** Desktop app: chosen microphone (empty = system default). */
   micDeviceId?: string;
   /** Desktop app: keep the overlay out of screen shares and recordings (default on). */
   hideFromCapture?: boolean;
+  /** Show a taskbar button while the desktop overlay is visible. */
+  showOnTaskbar?: boolean;
+  /** Remove inactive local sessions only after the user opts in. */
+  autoDeleteHistory?: boolean;
 }
 
 /**
@@ -34,6 +45,32 @@ let secretCodec: SecretCodec | null = null;
 
 export function setSecretCodec(codec: SecretCodec | null): void {
   secretCodec = codec;
+}
+
+export function protectAccessCode(code: string): string {
+  if (!secretCodec) throw new Error("Windows account protection is unavailable. Cannot save the access code.");
+  return secretCodec.encrypt(code);
+}
+
+export function readAccessCode(config: AppConfig): string {
+  if (!config.accessEnc || !secretCodec) return "";
+  try { return secretCodec.decrypt(config.accessEnc); }
+  catch { return ""; }
+}
+
+export function readGoogleEmail(config: AppConfig): string {
+  if (!config.googleEmailEnc || !secretCodec) return "";
+  try { return secretCodec.decrypt(config.googleEmailEnc); }
+  catch { return ""; }
+}
+
+export function readLocalOpenRouter(config: AppConfig) {
+  const local = config.localOpenRouter;
+  if (!secretCodec || config.accessEnc || !local?.keyEnc || !local.model) return;
+  try {
+    const apiKey = secretCodec.decrypt(local.keyEnc);
+    if (apiKey) return { provider: "openrouter" as const, model: local.model, apiKey };
+  } catch { /* Unavailable on another Windows account. */ }
 }
 
 export interface AudioSource {
@@ -88,6 +125,13 @@ export async function saveConfig(partial: Partial<AppConfig>): Promise<AppConfig
   const existing = await loadConfig();
   const updated: AppConfig = { ...existing, ...partial };
   const onDisk: Record<string, unknown> = { ...updated };
+  if (process.versions.electron) {
+    delete onDisk.invite;
+    delete onDisk.provider;
+    delete onDisk.model;
+    delete onDisk.apiKey;
+    delete updated.apiKey;
+  }
   if (secretCodec && updated.apiKey) {
     onDisk.apiKeyEnc = secretCodec.encrypt(updated.apiKey);
     delete onDisk.apiKey;

@@ -1,6 +1,6 @@
-// Title-bar buttons and the corner resize grip shared by both overlay windows.
+// Title-bar buttons and the corner resize grip for the frameless overlay.
 export function wireChrome(): void {
-  const api = window.freelymod;
+  const api = window.saykite;
   document.getElementById("minBtn")?.addEventListener("click", () => api.collapse());
   document.getElementById("closeBtn")?.addEventListener("click", () => api.hide());
 

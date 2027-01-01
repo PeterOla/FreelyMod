@@ -21,8 +21,7 @@ import { eventBus } from "../src/services/events.js";
 interface Context {
   windows(): Record<string, BrowserWindow | null>;
   ask(question: string): Promise<void>;
-  screenshotAndAsk(question: string): Promise<void>;
-  captureScreenTo(filename: string): Promise<void>;
+  prepareScreen(): void;
   saveSettings(input: SettingsInput): Promise<unknown>;
   openSettings(): void;
   newSession(): Promise<void>;
@@ -85,9 +84,7 @@ export function runSelfTest(ctx: Context): void {
   if (process.env.FREELYMOD_TEST_SAVE === "1") {
     ctx
       .saveSettings({
-        provider: "openai",
-        model: "gpt-5.4-mini",
-        apiKey: "sk-invalid-test-key",
+        code: "invalid-test-code",
         audioSource: "system",
         micDeviceId: "",
         hideFromCapture: true,
@@ -131,22 +128,20 @@ export function runSelfTest(ctx: Context): void {
     setTimeout(() => {
       ctx.openSettings();
       setTimeout(() => {
-        const win = ctx.windows().settings;
-        if (!win) return void errors.push("form: settings window did not open");
+        const win = ctx.windows().overlay;
+        if (!win) return void errors.push("form: settings did not open");
         win.webContents
           .executeJavaScript(
             `(async () => {
               const $ = (id) => document.getElementById(id);
               const set = (id, value) => { $(id).value = value; $(id).dispatchEvent(new Event("change")); };
-              set("provider", "gemini");
-              const suggested = $("model").value;
               set("audioSource", "both");
-              $("apiKey").value = "invalid-test-key";
+              $("code").value = "invalid-test-code";
               $("form").requestSubmit();
               await new Promise((r) => setTimeout(r, 2500));
-              return { suggested, message: $("message").textContent, hint: $("keyHint").textContent,
+              return { message: $("message").textContent, hint: $("codeHint").textContent,
                 micRowShown: !$("micRow").hidden, mics: $("mic").options.length,
-                saveVisible: $("save").getBoundingClientRect().bottom <= window.innerHeight };
+                  formClosed: $("form").hidden };
             })()`,
             true,
           )
@@ -162,7 +157,7 @@ export function runSelfTest(ctx: Context): void {
   const question = process.env.FREELYMOD_TEST_ASK;
   if (question) setTimeout(() => void ctx.ask(question), 1500);
   if (process.env.FREELYMOD_TEST_SHOT === "1") {
-    setTimeout(() => void ctx.screenshotAndAsk("What is on screen?"), 2500);
+    setTimeout(ctx.prepareScreen, 2500);
   }
 
   const seconds = Number(process.env.FREELYMOD_TEST_SECONDS ?? "20");
@@ -178,11 +173,6 @@ export function runSelfTest(ctx: Context): void {
         errors.push(`${name}: ${String(e)}`);
       }
     }
-    try {
-      await ctx.captureScreenTo(path.join(outDir, "screen.png"));
-    } catch (e) {
-      errors.push(`screen: ${String(e)}`);
-    }
     let cv = "";
     try {
       cv = await loadCvContext();
@@ -191,7 +181,7 @@ export function runSelfTest(ctx: Context): void {
     }
     fs.writeFileSync(
       path.join(outDir, "summary.json"),
-      JSON.stringify({ stats: ctx.stats, status: ctx.status(), shortcuts: ctx.shortcuts, formResult, cv: cv.trim().slice(0, 80), windows, errors }, null, 2),
+      JSON.stringify({ stats: ctx.stats, status: ctx.status(), shortcuts: ctx.shortcuts, formResult, cvPresent: !!cv.trim(), windows, errors }, null, 2),
     );
     ctx.quit();
   }, seconds * 1000);

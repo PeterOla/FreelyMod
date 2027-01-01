@@ -1,6 +1,6 @@
-// Runs on the audio thread. Turns whatever is connected to it into 100 ms blocks
+// Runs on the audio thread. Turns whatever is connected to it into 30 ms blocks
 // of 16-bit mono PCM and posts them to the page. Produces no sound of its own.
-const BLOCK = 1600;
+const BLOCK = 480;
 
 class PcmSender extends AudioWorkletProcessor {
   constructor() {

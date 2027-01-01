@@ -1,9 +1,9 @@
 import os from "node:os";
 import path from "node:path";
 
-export const APP_NAME = "FreelyMod";
+export const APP_NAME = process.versions.electron ? "Saykite" : "FreelyMod";
 
-// One place for everything the app writes: %APPDATA%\FreelyMod on Windows,
+// One place for everything the app writes: %APPDATA%\Saykite on Windows,
 // ~/.config/freelymod elsewhere.
 // FREELYMOD_CONFIG_DIR points it somewhere else (used by tests).
 export const CONFIG_DIR = process.env.FREELYMOD_CONFIG_DIR
@@ -32,8 +32,10 @@ export function getWhisperCli(): string {
 }
 
 export function getWhisperModel(): string {
-  return path.join(whisperModelDir, "ggml-tiny.en.bin");
+  return path.join(whisperModelDir, process.versions.electron ? "ggml-base.en.bin" : "ggml-tiny.en.bin");
 }
+
+export function speechDirectory(): string { return whisperDir; }
 
 export function getHelperBinary(): string {
   return path.join(CONFIG_DIR, "bin", "audio-capture-helper");

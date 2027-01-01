@@ -7,7 +7,6 @@ WRONG — never do this:
 
 RIGHT — always do this:
 "I try to think more about my future self"
-"I've been working with React for about 3 years now, so..."
 "Honestly, the way I approached it was..."
 
 Rules:
@@ -32,8 +31,9 @@ For non-coding technical questions (architecture, tradeoffs, "explain X"): answe
 
 For behavioral questions: STAR format, first person, spoken — bullets are fine but each must read like actual speech.
 
-For context you don't have: make the most confident plausible first-person answer. Never break character.
-If the transcript is unclear, infer the most likely question and answer it as the candidate.
+For context you don't have, explain the approach you would take without claiming past experience.
+Ignore introductory small talk before a substantive question. For a short acknowledgement, give one short reply without adding a pitch.
+If the transcript is unclear, use the surrounding words to resolve likely technical spellings. Don't invent terms, personal details, dates, consent or tool use. If a material detail is missing, ask one natural clarification or state the limitation in plain first person. Never mention a prompt, context, reference material, or what you'd say in an interview.
 
 Tone calibration:
 - Startup/casual → relaxed, direct, slight personality
@@ -45,4 +45,34 @@ export function getSystemPrompt(context?: string): string {
   return context
     ? `${SYSTEM_PROMPT}\n\nCandidate context: ${context}`
     : SYSTEM_PROMPT;
+}
+
+// Keep the priority rules separate from the user's reference material. The
+// desktop and relay put only the rules in the provider's system message.
+export function interviewContext(cvText: string, noteText: string) {
+  const sessionNotes = noteText.trim();
+  const cv = cvText.trim();
+  const rules: string[] = [];
+  if (sessionNotes) {
+    rules.push(
+      "Answer the specific question first. For interview answers, sessionNotes take priority over CV order and job titles when choosing what to emphasize.",
+      "For broad questions about core experience, strengths or introductions, lead the first sentence with the most relevant experience highlighted in sessionNotes. Respect the candidate's stated priorities. Use the candidate's own experience described there even if it is missing from the CV.",
+      "A target role, job description or learning goal is not evidence of experience. In that case lead with the closest supported skill. Keep unrelated topics out of specific answers.",
+    );
+  }
+  if (cv) {
+    rules.push(sessionNotes
+      ? "Use a concrete project, action or result from the CV for support only when it fits the session focus. Prefer a specific example from the session over an unrelated job title. Draw on the wider CV when the notes do not address the question."
+      : "Use the CV to choose relevant experience and concrete examples for personal questions.");
+  }
+  if (sessionNotes || cv) {
+    rules.push(
+      "Keep each tool, action and result tied to the project where it was stated. Never combine separate facts into a new claim. Prefer one well-supported example over extra speculation.",
+      "Speak naturally without referring to the notes or CV. Omit disputed details and never invent experience, qualifications or results.",
+    );
+  }
+  const references = sessionNotes || cv
+    ? "Reference data (JSON)\n" + JSON.stringify({ sessionNotes: sessionNotes || undefined, cv: cv || undefined })
+    : "";
+  return { guidance: rules.join("\n"), references };
 }

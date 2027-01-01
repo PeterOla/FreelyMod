@@ -74,7 +74,8 @@ function Chat() {
       setIsWaiting(true);
       try {
         const path = await takeScreenshot();
-        await streamResponse(analyzeScreenshot(path, question, getPrompt()));
+        try { await streamResponse(analyzeScreenshot(path, question, cvContext)); }
+        finally { await import("node:fs/promises").then(fs => fs.unlink(path)).catch(() => {}); }
       } catch (e) {
         const errMsg = e instanceof Error ? e.message : String(e);
         setMessages((prev) => [

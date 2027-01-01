@@ -21,6 +21,8 @@ await build({
   outfile: "build/main.cjs",
   platform: "node",
   format: "cjs",
+  // The regular build ships only the Saykite relay client.
+  define: { __SAYKITE_PERSONAL__: "false" },
   target: "node22",
   // electron is provided by the runtime. pdf-parse loads its PDF engine by a
   // computed path, so it has to stay a real package on disk.
@@ -39,7 +41,7 @@ await build({
 
 await build({
   ...common,
-  entryPoints: ["overlay", "panel", "settings", "capture"].map((n) => `app/renderer/${n}.ts`),
+  entryPoints: ["app/renderer/overlay.ts"],
   outdir: "build/renderer",
   platform: "browser",
   format: "iife",
@@ -52,7 +54,9 @@ for (const name of fs.readdirSync(rendererSrc)) {
     fs.copyFileSync(path.join(rendererSrc, name), path.join(rendererOut, name));
   }
 }
-fs.cpSync(path.join(rendererSrc, "assets"), path.join(rendererOut, "assets"), { recursive: true });
 fs.cpSync(path.join(root, "app", "assets"), path.join(out, "assets"), { recursive: true });
+for (const file of ["manrope-latin.woff2", "manrope-LICENSE.txt"]) {
+  fs.copyFileSync(path.join(root, "docs", "assets", file), path.join(out, "assets", file));
+}
 
 console.log("build complete");

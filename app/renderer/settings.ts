@@ -1,132 +1,315 @@
-import type { AudioSourceMode, Provider, SettingsState } from "../shared.js";
+import type { AudioSourceMode, ReplySpeed, SettingsState } from "../shared.js";
+import { setSource } from "./panel.js";
+import { MINI, modelMode } from "../../src/services/model-routing.js";
 
-const api = window.freelymod;
-
+const api = window.saykite;
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const form = el<HTMLFormElement>("form");
-const provider = el<HTMLSelectElement>("provider");
-const apiKey = el<HTMLInputElement>("apiKey");
-const keyHint = el<HTMLElement>("keyHint");
-const model = el<HTMLInputElement>("model");
-const models = el<HTMLDataListElement>("models");
+const conversation = el("conversation");
+const settingsBtn = el("settingsBtn");
+const code = el<HTMLInputElement>("code");
+const email = el<HTMLInputElement>("email");
+const pin = el<HTMLInputElement>("pin");
+const sendCode = el<HTMLButtonElement>("sendCode");
+const switchSignIn = el<HTMLButtonElement>("switchSignIn");
+const googleLogin = el<HTMLButtonElement>("googleLogin");
+const stopGoogle = el<HTMLButtonElement>("stopGoogle");
+const googleStatus = el("googleStatus");
 const audioSource = el<HTMLSelectElement>("audioSource");
-const micRow = el<HTMLElement>("micRow");
+const replySpeed = el<HTMLSelectElement>("replySpeed");
+const modelSelect = el<HTMLSelectElement>("modelMode");
 const mic = el<HTMLSelectElement>("mic");
-const cvName = el<HTMLElement>("cvName");
-const removeCv = el<HTMLButtonElement>("removeCv");
 const hideFromCapture = el<HTMLInputElement>("hideFromCapture");
-const message = el<HTMLElement>("message");
+const showOnTaskbar = el<HTMLInputElement>("showOnTaskbar");
+const autoDelete = el<HTMLInputElement>("autoDeleteHistory");
 const save = el<HTMLButtonElement>("save");
+const message = el("message");
+let state: SettingsState;
+let pending = false;
+let challenge = "";
+let emailMode = false;
 
-// Suggestions only: any model name the provider accepts can be typed in.
-const MODELS: Record<Provider, string[]> = {
-  openai: ["gpt-5.4-mini", "gpt-5.4-nano", "gpt-5.6-luna"],
-  openrouter: ["openai/gpt-5.4-mini", "openai/gpt-5.4-nano", "openai/gpt-5.6-luna"],
-  anthropic: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"],
-  gemini: ["gemini-2.0-flash", "gemini-2.5-flash"],
-};
-
-let lastSuggested = "";
-
-function say(text: string, isError = false): void {
-  message.textContent = text;
-  message.classList.toggle("error", isError);
+function showRetention(): void {
+  const needsAccess = !state.connected && autoDelete.checked === state.autoDeleteHistory &&
+    showOnTaskbar.checked === state.showOnTaskbar;
+  code.required = !emailMode && needsAccess;
+  email.required = emailMode && needsAccess;
+  pin.required = !!challenge;
+  el("retentionHint").textContent = !state.keyProtected ? "Session history is unavailable without Windows protection."
+    : autoDelete.checked
+      ? "Save to permanently delete past sessions 30 days after their last activity. This applies to existing sessions too."
+      : "Questions, replies, transcripts, notes and timings are encrypted on this PC until you delete them. History excludes audio and screenshot files.";
 }
 
-function fillModels(): void {
-  const list = MODELS[provider.value as Provider] ?? [];
-  models.replaceChildren(...list.map((name) => new Option(name, name)));
-  // Swap the model only when it is empty, still the suggestion we put there,
-  // or a suggestion that belongs to another provider. A typed name is kept.
-  const fromAnotherProvider =
-    !list.includes(model.value) && Object.values(MODELS).some((names) => names.includes(model.value));
-  if (!model.value || model.value === lastSuggested || fromAnotherProvider) {
-    model.value = list[0] ?? "";
-    lastSuggested = model.value;
+function showModelHint() {
+  const mode = modelMode(modelSelect.value);
+  el("modelHint").textContent = mode === "auto"
+    ? "GPT-5.4 Mini handles personal questions and conversation. Claude Sonnet 5.6 handles technical, mixed and unclear questions and follow-ups. Screenshots stay with GPT. Follow-ups can include four recent exchanges."
+    : mode === "mini" ? "Use Mini for every answer, including code and screenshots."
+    : "Use GPT-5.4 for every answer. This can cost more and take longer.";
+}
+
+function chooseSignIn(byEmail: boolean) {
+  emailMode = byEmail;
+  challenge = email.value = pin.value = code.value = "";
+  email.disabled = el("emailRow").hidden = !emailMode;
+  code.disabled = el("codeRow").hidden = emailMode;
+  pin.disabled = el("pinRow").hidden = true;
+  sendCode.textContent = "Send code";
+  switchSignIn.textContent = emailMode ? "Use an access code instead" : "Sign in with email";
+  showRetention();
+  showSignInHint();
+  message.textContent = "";
+}
+
+function showSignInHint() {
+  const hint = el("codeHint");
+  if (!state.keyProtected) hint.textContent = "Windows account protection is unavailable.";
+  else if (emailMode) {
+    hint.textContent = (challenge
+      ? "If this email is registered, check your inbox. Enter the code within 10 minutes and save."
+      : "Or get a six-digit code at your registered email.")
+      + (state.directModel ? " Signing in replaces the local OpenRouter key." : state.connected ? "" : " Saving starts listening.");
+  } else if (state.directModel) hint.textContent = "Your OpenRouter key is protected by Windows. Saving a cloud code removes the local copy.";
+  else hint.textContent = state.connected ? "Connected. Windows protects your sign-in on this PC."
+    : "Paste the private code beginning with sky_ from the owner. Saving starts listening.";
+}
+
+async function sendEmailCode() {
+  if (pending || !emailMode) return;
+  if (!email.value.trim() || !email.reportValidity()) {
+    email.focus();
+    message.textContent = "Enter your registered email address.";
+    return;
+  }
+  pending = sendCode.disabled = save.disabled = switchSignIn.disabled = email.readOnly = true;
+  sendCode.textContent = "Sending…";
+  message.textContent = "";
+  try {
+    challenge = await api.requestEmailCode(email.value);
+    pin.disabled = el("pinRow").hidden = false;
+    pin.value = "";
+    showSignInHint();
+    showRetention();
+    pin.focus();
+  } catch (err) { showError(err); }
+  finally {
+    sendCode.textContent = challenge ? "Resend" : "Send code";
+    pending = sendCode.disabled = save.disabled = switchSignIn.disabled = email.readOnly = false;
   }
 }
 
-function showState(state: SettingsState): void {
-  keyHint.textContent = state.hasApiKey
-    ? `A key is saved${state.keyProtected ? ", encrypted with your Windows account" : ""}. Leave this empty to keep it.`
-    : state.keyProtected
-      ? "Stored on this computer, encrypted with your Windows account."
-      : "Stored on this computer.";
-  apiKey.placeholder = state.hasApiKey ? "••••••••" : "Paste your key";
-  apiKey.required = !state.hasApiKey;
-  cvName.textContent = state.cvName ? `Using ${state.cvName}` : "No file chosen";
-  removeCv.hidden = !state.cvName;
-  el<HTMLElement>("version").textContent = `Version ${state.version}`;
+function showGoogleStatus() {
+  googleStatus.textContent = state.directModel
+    ? "Connecting a linked Google account replaces the local OpenRouter key on this PC."
+    : state.googleEmail
+      ? state.connected ? "Connected as " + state.googleEmail
+        : "Signed in as " + state.googleEmail + ". No key is linked. Ask the owner to add this address, then sign in again."
+      : "Saykite checks your Google email for a linked key. If it matches, listening starts. The key stays on the server.";
+}
+
+function currentSettings() {
+  return {
+    code: code.value.trim(),
+    ...(emailMode && challenge ? { emailSignIn: { email: email.value, challenge, code: pin.value } } : {}),
+    ...(state.directModel === MINI ? { modelMode: modelMode(modelSelect.value) } : {}),
+    audioSource: audioSource.value as AudioSourceMode,
+    replySpeed: replySpeed.value as ReplySpeed,
+    micDeviceId: mic.value,
+    hideFromCapture: hideFromCapture.checked,
+    showOnTaskbar: showOnTaskbar.checked,
+    autoDeleteHistory: autoDelete.checked,
+  };
+}
+
+async function googleSignIn() {
+  if (pending) return;
+  pending = googleLogin.hidden = save.disabled = sendCode.disabled = switchSignIn.disabled = true;
+  stopGoogle.hidden = false;
+  googleStatus.textContent = "Choose your Google account in your browser. Return here when finished.";
+  message.textContent = "";
+  try {
+    const result = await api.signInWithGoogle({ ...currentSettings(), code: "", emailSignIn: undefined });
+    state = result.state;
+    if (result.status === "linked") {
+      setSource(state.audioSource);
+      pending = false;
+      closeSettings();
+    } else if (result.status === "verify_inbox") {
+      chooseSignIn(true);
+      email.value = result.email;
+      googleStatus.textContent = "Google doesn’t manage this inbox. Use Send code below to confirm you still have access.";
+    } else {
+      googleStatus.textContent = "Signed in as " + result.email + ". No key is linked. Ask the owner to add this address, then sign in again."
+        + (state.connected ? " Your current connection is unchanged." : "");
+      el("disconnect").hidden = !state.googleEmail && !state.connected;
+    }
+  } catch (err) {
+    showGoogleStatus();
+    showError(err);
+  } finally {
+    stopGoogle.hidden = true;
+    pending = googleLogin.hidden = save.disabled = sendCode.disabled = switchSignIn.disabled = false;
+  }
+}
+
+function showAccess(): void {
+  autoDelete.checked = state.autoDeleteHistory;
+  showOnTaskbar.checked = state.showOnTaskbar;
+  chooseSignIn(!state.connected);
+  el("connectionTitle").textContent = state.directModel ? "OpenRouter · This PC" : "Saykite Cloud";
+  el("modelRow").hidden = state.directModel !== MINI;
+  modelSelect.value = state.modelMode;
+  showModelHint();
+  const destination = state.directModel ? "directly to OpenRouter" : "through Saykite Cloud to your provider";
+  el("privacyHint").textContent = `Audio stays on this PC. Questions, screenshots and included context go ${destination}. Personal answers use your CV and notes. General technical questions can omit both. Screen sends immediately. Use Crop to preview first.`;
+  code.placeholder = state.directModel ? "Optional · Switch to Saykite Cloud"
+    : state.connected ? "Leave blank to stay connected" : "Paste a Saykite code";
+  showGoogleStatus();
+  el("disconnect").hidden = !state.connected && !state.googleEmail;
+}
+
+function showFile(current: SettingsState): void {
+  el("cvName").textContent = current.cvName || "PDF, TXT or Markdown";
+  el("removeCv").hidden = !current.cvName;
+  el("pickCv").textContent = current.cvName ? "Replace" : "Choose file";
 }
 
 async function fillMics(selected: string): Promise<void> {
-  let devices = await navigator.mediaDevices.enumerateDevices();
-  if (devices.some((d) => d.kind === "audioinput" && !d.label)) {
-    // Names stay hidden until the microphone has been opened once.
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach((t) => t.stop());
-      devices = await navigator.mediaDevices.enumerateDevices();
-    } catch {
-      // No microphone or no permission: fall back to the default entry only.
-    }
+  el("micRow").hidden = audioSource.value === "system";
+  mic.replaceChildren(new Option("System default", ""));
+  if (selected) {
+    mic.add(new Option("Saved microphone", selected));
+    mic.value = selected;
   }
-  const inputs = devices.filter(
-    (d) => d.kind === "audioinput" && d.deviceId !== "default" && d.deviceId !== "communications",
-  );
-  mic.replaceChildren(
-    new Option("System default", ""),
-    ...inputs.map((d, i) => new Option(d.label || `Microphone ${i + 1}`, d.deviceId)),
-  );
-  mic.value = inputs.some((d) => d.deviceId === selected) ? selected : "";
-}
-
-function syncMicRow(): void {
-  micRow.hidden = audioSource.value === "system";
-}
-
-provider.addEventListener("change", fillModels);
-audioSource.addEventListener("change", syncMicRow);
-
-el("pickCv").addEventListener("click", async () => {
-  const result = await api.pickCv();
-  showState(result.state);
-  say(result.error, true);
-});
-removeCv.addEventListener("click", async () => showState(await api.removeCv()));
-el("dataDir").addEventListener("click", () => api.openDataDir());
-
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  save.disabled = true;
+  if (el("micRow").hidden) return;
   try {
-    const state = await api.saveSettings({
-      provider: provider.value as Provider,
-      model: model.value,
-      apiKey: apiKey.value,
-      audioSource: audioSource.value as AudioSourceMode,
-      micDeviceId: mic.value,
-      hideFromCapture: hideFromCapture.checked,
-    });
-    apiKey.value = "";
-    showState(state);
-    say("Saved.");
-  } catch (err) {
-    const text = err instanceof Error ? err.message : String(err);
-    say(text.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""), true);
-  } finally {
-    save.disabled = false;
+    let devices = await navigator.mediaDevices.enumerateDevices();
+    if (devices.some((d) => d.kind === "audioinput" && !d.label)) {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      devices = await navigator.mediaDevices.enumerateDevices();
+    }
+    const inputs = devices.filter((d) => d.kind === "audioinput" && d.deviceId &&
+      d.deviceId !== "default" && d.deviceId !== "communications");
+    mic.replaceChildren(new Option("System default", ""),
+      ...inputs.map((d, i) => new Option(d.label || `Microphone ${i + 1}`, d.deviceId)));
+    mic.value = inputs.some((d) => d.deviceId === selected) ? selected : "";
+  } catch {
+    // Windows may deny device enumeration. The default input is still available.
   }
-});
+}
 
-void (async () => {
-  const state = await api.getSettings();
-  provider.value = state.provider || "openai";
-  model.value = state.model;
-  fillModels();
+function showError(err: unknown): void {
+  const text = err instanceof Error ? err.message : String(err);
+  message.textContent = text.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+}
+
+async function open(): Promise<void> {
+  if (pending || !form.hidden) return;
+  state = await api.getSettings();
+  showAccess();
   audioSource.value = state.audioSource;
+  replySpeed.value = state.replySpeed;
   hideFromCapture.checked = state.hideFromCapture;
-  syncMicRow();
-  showState(state);
-  await fillMics(state.micDeviceId);
-})();
+  el("version").textContent = "v" + state.version;
+  showFile(state);
+  void fillMics(state.micDeviceId);
+  form.hidden = false;
+  conversation.hidden = true;
+  settingsBtn.setAttribute("aria-expanded", "true");
+  el("newBtn").hidden = true;
+  form.querySelector(".settings-body")!.scrollTop = 0;
+  if (!state.connected) googleLogin.focus();
+}
+
+export function closeSettings(): void {
+  if (pending || form.hidden) return;
+  challenge = email.value = pin.value = code.value = "";
+  form.hidden = true;
+  conversation.hidden = false;
+  settingsBtn.setAttribute("aria-expanded", "false");
+  el("newBtn").hidden = false;
+  settingsBtn.focus();
+  for (const id of ["transcripts", "messages"]) el(id).scrollTop = el(id).scrollHeight;
+}
+
+export function wireSettings(): void {
+  void api.getSettings().then((current) => setSource(current.audioSource));
+  api.onBus((event) => {
+    if (event.type === "open-settings") void open();
+  });
+  settingsBtn.addEventListener("click", () => {
+    if (form.hidden || window.innerHeight < 80) api.openSettings();
+    else closeSettings();
+  });
+  el("cancel").addEventListener("click", closeSettings);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !document.querySelector("dialog[open]")) closeSettings();
+  });
+  autoDelete.addEventListener("change", showRetention);
+  showOnTaskbar.addEventListener("change", showRetention);
+  el("privacyPolicy").addEventListener("click", () => api.openPrivacy());
+  googleLogin.addEventListener("click", googleSignIn);
+  stopGoogle.addEventListener("click", () => api.cancelGoogle());
+  switchSignIn.addEventListener("click", () => {
+    if (pending) return;
+    chooseSignIn(!emailMode);
+    (emailMode ? email : code).focus();
+  });
+  sendCode.addEventListener("click", sendEmailCode);
+  email.addEventListener("input", () => {
+    if (!challenge) return;
+    challenge = pin.value = "";
+    pin.disabled = el("pinRow").hidden = true;
+    sendCode.textContent = "Send code";
+    showRetention();
+    showSignInHint();
+  });
+  modelSelect.addEventListener("change", showModelHint);
+  el("disconnect").addEventListener("click", async () => {
+    if (pending) return;
+    pending = save.disabled = true;
+    try {
+      state = await api.disconnect();
+      showAccess();
+      email.focus();
+    } catch (err) { showError(err); }
+    finally { pending = save.disabled = false; }
+  });
+  audioSource.addEventListener("change", () => void fillMics(mic.value));
+  el("pickCv").addEventListener("click", async () => {
+    try {
+      const result = await api.pickCv();
+      showFile(result.state);
+      message.textContent = result.error;
+    } catch (err) { showError(err); }
+  });
+  el("removeCv").addEventListener("click", async () => {
+    try {
+      showFile(await api.removeCv());
+      message.textContent = "";
+    } catch (err) { showError(err); }
+  });
+  el("dataDir").addEventListener("click", () => api.openDataDir());
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (pending) return;
+    if (emailMode && email.value.trim() && !challenge) return sendEmailCode();
+    pending = save.disabled = true;
+    save.textContent = "Saving…";
+    message.textContent = "";
+    try {
+      state = await api.saveSettings(currentSettings());
+      setSource(state.audioSource);
+      pending = false;
+      closeSettings();
+    } catch (err) {
+      showError(err);
+    } finally {
+      pending = save.disabled = false;
+      save.textContent = "Save";
+    }
+  });
+}

@@ -14,7 +14,7 @@ secrets/
 *.tgz
 *.AppImage
 *linux-x64
-# FreelyMod desktop build
+# Saykite desktop build
 build/
 release/
 vendor/
@@ -23,3 +23,7 @@ vendor/
 /cv.txt
 /cv.pdf
 freelymod-audio-*.wav
+freelymod-invites.json
+
+__pycache__/
+*.pyc

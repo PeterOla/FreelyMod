@@ -1,71 +1,75 @@
-import { wireChrome } from "./chrome.js";
+import { icon } from "./icons.js";
+import type { AudioSourceMode } from "../shared.js";
 
-const api = window.freelymod;
-wireChrome();
-
-const root = document.getElementById("root")!;
+const api = window.saykite;
+const listener = document.getElementById("listener")!;
 const transcripts = document.getElementById("transcripts")!;
-const statusLabel = document.getElementById("statusLabel")!;
-const statusDetail = document.getElementById("statusDetail")!;
-const pauseBtn = document.getElementById("pauseBtn")!;
-
-let active = false;
-let level = 0;
-
-function appendTranscript(content: string, isError = false): void {
-  const entry = document.createElement("div");
-  entry.className = isError ? "transcript-entry error" : "transcript-entry";
-  entry.textContent = content;
-  transcripts.appendChild(entry);
-  transcripts.scrollTop = transcripts.scrollHeight;
-}
-
-const LABELS = {
-  starting: "Starting…",
-  listening: "Listening…",
-  paused: "Paused",
-  error: "Cannot hear audio",
-} as const;
-
-api.onBus((message) => {
-  if (message.type === "transcript") {
-    appendTranscript(message.content);
-  } else if (message.type === "error" && message.content.startsWith("Transcription failed")) {
-    appendTranscript(message.content, true);
-  } else if (message.type === "session-reset") {
-    transcripts.replaceChildren();
-  } else if (message.type === "level") {
-    level = Math.max(message.value, level * 0.6);
-  } else if (message.type === "status") {
-    active = message.state === "listening";
-    root.classList.toggle("paused", message.state === "paused" || message.state === "starting");
-    root.classList.toggle("errored", message.state === "error");
-    statusLabel.textContent = LABELS[message.state];
-    statusDetail.textContent = message.detail;
-    pauseBtn.textContent = message.listening ? "Pause" : "Resume";
-  }
-});
-
-pauseBtn.addEventListener("click", () => api.toggleListening());
-document.getElementById("newBtn")?.addEventListener("click", () => api.newSession());
-api.requestStatus();
-
-// Bars follow the real input level, so a flat line means nothing is being heard.
+const transcriptBtn = document.getElementById("transcriptBtn")!;
+const pause = document.getElementById("pauseBtn")!;
+const status = document.getElementById("statusLabel")!;
+const detail = document.getElementById("statusDetail")!;
 const canvas = document.getElementById("waveform") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
-const phases = [0.0, 0.1, 0.2, 0.15, 0.3, 0.05, 0.25, 0.35, 0.1, 0.2, 0.4, 0.15, 0.05];
+const labels = { starting: "Starting…", listening: "Listening", paused: "Paused", error: "Audio error" };
+const sources = { system: "Computer audio", mic: "Microphone", both: "Computer + mic" };
 
-function draw(): void {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const t = (performance.now() / 1000) * 5.71;
-  const loudness = active ? Math.min(1, level * 12) : 0;
-  level *= 0.92;
-  phases.forEach((phase, i) => {
-    const wobble = 0.6 + 0.4 * Math.sin(t + phase * Math.PI * 2);
-    const h = 3 + (canvas.height - 3) * loudness * wobble;
-    ctx.fillStyle = active ? "#E8A44A" : "#777";
-    ctx.fillRect(i * 6, canvas.height - h, 3, h);
-  });
-  requestAnimationFrame(draw);
+export function setSource(source: AudioSourceMode): void {
+  document.getElementById("sourceLabel")!.textContent = sources[source];
 }
-draw();
+
+// Draw a short history of input peaks at the rate of incoming audio blocks.
+const peaks = Array<number>(13).fill(0);
+function draw(level: number): void {
+  peaks.shift();
+  peaks.push(Math.min(1, Math.sqrt(level * 6)));
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = getComputedStyle(status).color;
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  peaks.forEach((peak, i) => {
+    const height = 1 + peak * 19;
+    ctx.moveTo(i * 8 + 2, 24 - height);
+    ctx.lineTo(i * 8 + 2, 24 + height);
+  });
+  ctx.stroke();
+}
+
+export function wirePanel(): void {
+  pause.addEventListener("click", () => api.toggleListening());
+  transcriptBtn.addEventListener("click", () => {
+    transcripts.hidden = !transcripts.hidden;
+    transcriptBtn.setAttribute("aria-expanded", String(!transcripts.hidden));
+    transcripts.scrollTop = transcripts.scrollHeight;
+  });
+  api.onBus((message) => {
+    switch (message.type) {
+      case "transcript": {
+        const follow = transcripts.scrollHeight - transcripts.scrollTop - transcripts.clientHeight < 20;
+        const entry = document.createElement("p");
+        entry.textContent = message.content;
+        transcripts.append(entry);
+        if (follow) transcripts.scrollTop = transcripts.scrollHeight;
+        break;
+      }
+      case "session-reset":
+        transcripts.replaceChildren();
+        break;
+      case "level":
+        draw(message.value);
+        break;
+      case "status":
+        listener.dataset.state = message.state;
+        status.textContent = labels[message.state];
+        document.getElementById("compactStatus")!.textContent = status.textContent;
+        pause.querySelector("span")!.textContent = message.listening ? "Pause" : "Resume";
+        icon(pause.querySelector("svg")!, message.listening ? "pause" : "play");
+        detail.textContent = message.detail;
+        detail.hidden = !message.detail;
+        peaks.fill(0);
+        draw(0);
+        break;
+    }
+  });
+  api.requestStatus();
+}

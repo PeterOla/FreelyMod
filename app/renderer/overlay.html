@@ -1,43 +1,253 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:" />
-    <title>FreelyMod — Answer</title>
-    <link rel="stylesheet" href="overlay.css" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; worker-src 'self'; media-src 'self' mediastream:; base-uri 'none'; form-action 'none'">
+    <title>Saykite</title>
+    <link rel="stylesheet" href="overlay.css">
+    <link rel="stylesheet" href="settings.css">
+    <link rel="stylesheet" href="history.css">
   </head>
   <body>
-    <div class="overlay">
-      <div class="titlebar">
-        <div class="titlebar-left">
-          <img src="assets/star_freely.png" alt="" />
-          <span>Freely<b>Mod</b></span>
+    <main class="overlay">
+      <header class="titlebar">
+        <img class="logo" src="../assets/saykite.png" width="27" height="27" alt="">
+        <strong class="wordmark">Saykite</strong>
+        <span class="compact-status" id="compactStatus"></span>
+        <div class="tools">
+          <button class="tool new" id="newBtn" title="New session (Ctrl+Alt+N)" aria-label="New session">
+            <svg data-icon="plus"></svg><span>New session</span>
+          </button>
+          <button class="tool" id="historyBtn" aria-label="Session history" title="Session history" aria-haspopup="dialog">
+            <svg data-icon="history"></svg>
+          </button>
+          <button class="tool" id="settingsBtn" aria-label="Settings" title="Settings" aria-expanded="false">
+            <svg data-icon="settings"></svg>
+          </button>
+          <span class="rule"></span>
+          <button class="tool" id="minBtn" aria-label="Collapse" title="Collapse"><svg data-icon="minus"></svg></button>
+          <button class="tool" id="closeBtn" aria-label="Hide window" title="Hide (Ctrl+Alt+H)"><svg data-icon="close"></svg></button>
         </div>
-        <div class="titlebar-right">
-          <button class="icon-btn" id="newBtn" aria-label="New session" title="New session: clear everything and start again (Ctrl+Alt+N)">＋</button>
-          <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">⚙</button>
-          <button class="icon-btn" id="minBtn" aria-label="Collapse" title="Collapse">—</button>
-          <button class="icon-btn" id="closeBtn" aria-label="Hide" title="Hide (Ctrl+Alt+H)">✕</button>
-        </div>
-      </div>
+      </header>
 
-      <div class="body">
-        <div id="messages" class="messages scroll">
-          <div class="empty-state" id="emptyState">
-            <img src="assets/audio_orange.png" alt="" />
-            <p class="title">Waiting for a question…</p>
-            <p class="sub">Answers appear here when someone speaks, or type a question below.</p>
+      <section id="conversation" aria-label="Session">
+        <section class="listener" id="listener" data-state="paused" aria-label="Audio and transcript">
+          <div class="listen-bar">
+            <canvas id="waveform" width="100" height="48" aria-hidden="true"></canvas>
+            <strong id="statusLabel" role="status">Paused</strong>
+            <span class="source-label" id="sourceLabel"></span>
+            <button class="tool pause" id="pauseBtn" title="Pause or resume (Ctrl+Alt+L)">
+              <svg data-icon="play"></svg><span>Resume</span>
+            </button>
           </div>
-        </div>
-      </div>
+          <p class="status-detail" id="statusDetail" role="alert" hidden></p>
+          <button class="section-heading transcript-heading" id="transcriptBtn" aria-controls="transcripts" aria-expanded="true">
+            <svg data-icon="lines"></svg>Transcript<svg data-icon="chevron"></svg>
+          </button>
+          <div class="transcripts scroll" id="transcripts" tabindex="0" aria-label="Live transcript" role="log"></div>
+        </section>
 
-      <form class="footer" id="askForm">
-        <input class="ask-input" id="askInput" type="text" placeholder="Ask anything…" aria-label="Ask a question" autocomplete="off" />
-        <button class="btn" type="button" id="shotBtn" title="Answer what is on screen (Ctrl+Alt+S)">Screen</button>
-        <button class="btn" type="button" id="copyBtn" title="Copy answers">Copy</button>
+        <section class="responses" aria-label="AI replies">
+          <div class="section-heading">
+            <svg data-icon="spark"></svg>Suggested replies
+            <button class="tool subtle" id="copyBtn" title="Copy all replies" disabled>
+              <svg data-icon="copy"></svg><span>Copy</span>
+            </button>
+          </div>
+          <div id="messages" class="messages scroll" tabindex="0" aria-label="Reply history">
+            <div class="empty-state" id="emptyState">
+              <div class="empty-art" aria-hidden="true">
+                <svg width="128" height="74" viewBox="0 0 128 74" fill="none" stroke-linecap="round">
+                  <ellipse cx="64" cy="39" rx="55" ry="21" stroke="#365484" stroke-dasharray="2 5" transform="rotate(-15 64 39)"/>
+                  <rect x="41" y="14" width="46" height="46" rx="16" fill="#193468" stroke="#335c99" transform="rotate(-8 64 37)"/>
+                  <path d="M52 35v5m6-12v19m6-24v29m6-21v13m6-9v5" stroke="#65b8ff" stroke-width="3" transform="rotate(-8 64 37)"/>
+                  <path d="M92 9q.8 8 8 9-7.2.8-8 9-.9-8.2-8-9 7.1-1 8-9" fill="#ffc454"/>
+                  <circle cx="28" cy="51" r="2" fill="#32b5fb"/>
+                </svg>
+              </div>
+              <h1 id="emptyTitle">Ready for a question</h1>
+              <p id="emptyHint">Replies appear after a pause in speech. You can also type a question below.</p>
+            </div>
+          </div>
+        </section>
+
+        <form id="askForm" class="composer">
+          <textarea id="askInput" rows="1" placeholder="Ask anything…" aria-label="Ask a question" spellcheck="true"></textarea>
+          <div class="compose-actions">
+            <button class="tool screen" type="button" id="shotBtn" title="Send the display under your pointer now with your draft, CV and session notes (Ctrl+Alt+S)" aria-keyshortcuts="Control+Alt+S">
+              <svg data-icon="monitor"></svg>Screen
+            </button>
+            <button class="tool" type="button" id="previewBtn" title="Preview a display or window, crop it and choose context" aria-haspopup="dialog" aria-controls="screenDialog">
+              <svg data-icon="crop"></svg>Crop
+            </button>
+            <button class="tool context" id="contextBtn" type="button" title="Edit session context"><svg data-icon="file"></svg><span>Context</span></button>
+            <button class="send" id="sendBtn" type="submit" title="Send (Enter)" aria-label="Send question" disabled>
+              <svg data-icon="arrow"></svg>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <dialog id="screenDialog" aria-labelledby="screenHeading">
+        <form id="screenForm" autocomplete="off">
+          <div class="shot-title">
+            <h1 id="screenHeading">Share a screenshot</h1>
+            <button id="refreshShot" class="tool" type="button">Refresh</button>
+          </div>
+          <div class="shot-sources">
+            <select id="shotKind" aria-label="Capture type"><option value="screen">Display</option><option value="window">Window</option></select>
+            <select id="shotSource" aria-label="Capture source"></select>
+          </div>
+          <div class="shot-area">
+            <canvas id="frame" width="800" height="450" aria-label="Drag to select a region of this image"></canvas>
+            <span id="shotStatus" role="status">Loading preview…</span>
+          </div>
+          <div class="shot-bar"><span id="sizeNote">Drag to select a region</span><button id="resetCrop" type="button" class="tool" disabled>Full image</button></div>
+          <textarea id="shotQuestion" rows="2" maxlength="12000" placeholder="Optional question about this screen" aria-label="Screenshot question"></textarea>
+          <div class="shot-options">
+            <label><input id="useCv" type="checkbox" checked>Include CV</label>
+            <label><input id="useNotes" type="checkbox" checked>Session notes</label>
+          </div>
+          <p class="hint" id="shotHint">These choices apply to Crop. Screen always sends the full display with your CV and session notes.</p>
+          <p id="shotError" role="alert"></p>
+          <footer>
+            <button class="secondary" type="button" id="cancelShot">Cancel</button>
+            <button class="primary" type="submit" id="submitShot" disabled>Send screenshot</button>
+          </footer>
+        </form>
+      </dialog>
+      <dialog id="sessionDialog" aria-labelledby="sessionHeading">
+        <form id="sessionForm">
+          <h1 id="sessionHeading">Session context</h1>
+          <p class="session-info" id="sessionInfo"></p>
+          <div id="background"><svg data-icon="file"></svg><span id="backgroundName"></span></div>
+          <label for="contextInput">Interview focus and experience <span>Optional</span></label>
+          <textarea id="contextInput" maxlength="12000" placeholder="Machine learning interview. Lead with my fraud detection work, then explain how I evaluated models and reduced false alarms." rows="5" spellcheck="true" autofocus></textarea>
+          <p class="hint" id="focusHint">Paste your notes in any format. Include the experience you want to emphasize.</p>
+          <footer>
+            <button type="button" class="secondary" id="dismissContext">Cancel</button>
+            <button type="submit" class="primary" id="applyContext">Save context</button>
+          </footer>
+        </form>
+      </dialog>
+
+      <dialog id="historyDialog" aria-labelledby="historyHeading">
+        <header>
+          <button id="historyBack" class="tool" title="All sessions" aria-label="All sessions" hidden><svg data-icon="back"></svg></button>
+          <h1 id="historyHeading">Session history</h1>
+          <button id="refreshHistory" class="tool" title="Refresh" aria-label="Refresh"><svg data-icon="refresh"></svg></button>
+          <button id="closeHistory" class="tool" aria-label="Close history" title="Close"><svg data-icon="close"></svg></button>
+        </header>
+        <p id="historyError" role="alert" hidden></p>
+        <div id="historyBody" class="scroll" tabindex="0"></div>
+        <footer>
+          <p id="retentionStatus"></p>
+          <button id="deleteHistory" class="tool" hidden>Delete session</button>
+          <button id="cancelDelete" class="tool" hidden>Cancel</button>
+          <button id="copyHistory" class="secondary" title="Copy this session’s questions, answers, notes, transcript and timings to the clipboard" hidden>
+            <svg data-icon="copy"></svg><span>Copy review</span>
+          </button>
+        </footer>
+      </dialog>
+
+      <form id="form" hidden aria-labelledby="settingsHeading" autocomplete="off">
+        <div class="settings-body scroll">
+          <div class="settings-title">
+            <h1 id="settingsHeading">Settings</h1>
+            <span id="version"></span>
+          </div>
+          <fieldset>
+            <legend id="connectionTitle">Saykite Cloud</legend>
+            <div id="modelRow" hidden>
+              <label>Answer model
+                <select id="modelMode" aria-describedby="modelHint">
+                  <option value="auto">Automatic</option>
+                  <option value="mini">GPT-5.4 Mini only</option>
+                  <option value="full">GPT-5.4 only</option>
+                </select>
+              </label>
+              <p class="hint" id="modelHint"></p>
+            </div>
+            <div class="google-access">
+              <button type="button" id="googleLogin"><img src="../assets/google-sign-in.png" width="180" height="40" alt="Sign in with Google"></button>
+              <button type="button" class="secondary" id="stopGoogle" hidden>Cancel sign-in</button>
+              <p class="hint" id="googleStatus" role="status"></p>
+              <button type="button" class="tool subtle" id="privacyPolicy">Privacy policy</button>
+            </div>
+            <div id="emailRow" hidden>
+              <label for="email">Email address</label>
+              <div class="email-actions">
+                <input id="email" type="email" autocomplete="email" maxlength="254" placeholder="alex@example.com" spellcheck="false">
+                <button class="secondary" id="sendCode" type="button">Send code</button>
+              </div>
+              <label id="pinRow" hidden>Six-digit code
+                <input id="pin" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000">
+              </label>
+            </div>
+            <label id="codeRow">Access code
+              <input id="code" type="password" autocomplete="new-password" spellcheck="false" maxlength="60" placeholder="Paste a Saykite code">
+            </label>
+            <p class="hint" id="codeHint"></p>
+            <button class="tool subtle" id="switchSignIn" type="button">Use email instead</button>
+            <button class="tool subtle" id="disconnect" type="button" hidden>Sign out of this device</button>
+          </fieldset>
+          <fieldset>
+            <legend>Audio</legend>
+            <label>Listen to
+              <select id="audioSource">
+                <option value="system">Computer audio</option>
+                <option value="mic">Microphone</option>
+                <option value="both">Computer audio and microphone</option>
+              </select>
+            </label>
+            <label id="micRow" hidden>Microphone<select id="mic"></select></label>
+            <label class="timing">Reply timing
+              <select id="replySpeed">
+                <option value="fast">Fast · as soon as speech is transcribed</option>
+                <option value="balanced">Balanced · wait longer for multipart questions</option>
+                <option value="relaxed">Relaxed · allow longer pauses</option>
+              </select>
+            </label>
+          </fieldset>
+          <fieldset>
+            <legend>Background notes</legend>
+            <div class="file-row">
+              <svg data-icon="file"></svg>
+              <span id="cvName">PDF, TXT or Markdown</span>
+              <button class="tool" type="button" id="removeCv" aria-label="Remove file" title="Remove file" hidden><svg data-icon="close"></svg></button>
+              <button class="secondary" type="button" id="pickCv">Choose file</button>
+            </div>
+            <p class="hint">Screen includes your CV and session notes immediately. Use Crop to exclude either one.</p>
+          </fieldset>
+          <fieldset>
+            <legend>Session history</legend>
+            <label class="toggle-label">Auto-delete after 30 days
+              <input id="autoDeleteHistory" type="checkbox" role="switch" aria-describedby="retentionHint">
+            </label>
+            <p class="hint" id="retentionHint"></p>
+            <button class="tool subtle" type="button" id="reviewHistory"><svg data-icon="history"></svg>Review sessions</button>
+          </fieldset>
+          <fieldset>
+            <legend>Privacy</legend>
+            <label class="toggle-label">Show Saykite on the taskbar
+              <input id="showOnTaskbar" type="checkbox" role="switch">
+            </label>
+            <label class="toggle-label">Hide from screen sharing
+              <input id="hideFromCapture" type="checkbox" role="switch">
+            </label>
+            <p class="hint" id="privacyHint"></p>
+            <button class="tool subtle" type="button" id="dataDir"><svg data-icon="folder"></svg>Open data folder</button>
+          </fieldset>
+        </div>
+        <footer>
+          <p id="message" role="status"></p>
+          <button class="secondary" type="button" id="cancel">Cancel</button>
+          <button class="primary" type="submit" id="save">Save</button>
+        </footer>
       </form>
-      <div class="resize-handle"></div>
-    </div>
+      <div class="resize-handle" aria-hidden="true"></div>
+    </main>
     <script src="overlay.js"></script>
   </body>
 </html>

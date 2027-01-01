@@ -3,11 +3,14 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describeAiError, askAI } from "./ai.js";
+import { answerInterview, clearConversation, streamReply } from "./reply.js";
 import { eventBus, sessionRef } from "./events.js";
 import { SYSTEM_PROMPT } from "./prompts.js";
 import { RmsVad } from "./vad.js";
 import { loadCvContext, buildSystemPrompt } from "./cv.js";
+import { SpeechTurn } from "./speech-turn.js";
+import { Recognizer } from "./recognizer.js";
+import { SpeechGate } from "./interview.js";
 import { loadConfig } from "./config.js";
 import { getHelperBinary, getWhisperCli, getWhisperModel } from "./paths.js";
 
@@ -21,7 +24,10 @@ const BYTES_PER_SECOND = (SAMPLE_RATE * CHANNELS * BITS_PER_SAMPLE) / 8;
 const FRAME_SAMPLES = 480;
 const FRAME_SIZE_BYTES = FRAME_SAMPLES * 2;
 const FRAME_DURATION_MS = 30;
-const SILENCE_TIMEOUT_FRAMES = 25;
+// Start local recognition after 420 ms. SpeechTurn overlaps inference with
+// the remaining pause and joins resumed speech before requesting an answer.
+const SILENCE_TIMEOUT_FRAMES = 14;
+const PRE_ROLL_FRAMES = 6;
 const MIN_SPEECH_DURATION_FRAMES = 9;
 const MAX_SEGMENT_DURATION_MS = 30_000;
 
@@ -29,13 +35,36 @@ let child: ChildProcess | null = null;
 let vad: RmsVad | null = null;
 let alignBuffer = Buffer.alloc(0);
 let segmentActive = false;
-let speechBuffer = Buffer.alloc(0);
+let speechFrames: Buffer[] = [];
 let silenceFrameCount = 0;
 let speechFrameCount = 0;
 let maxSegmentTimer: ReturnType<typeof setTimeout> | null = null;
-let currentTurn = "";
-let turnTimer: ReturnType<typeof setTimeout> | null = null;
 let cvContext = "";
+let recognizer: Recognizer | undefined;
+let preRoll: Buffer[] = [];
+const gate = new SpeechGate();
+
+export function referenceData() {
+  return { cv: cvContext, notes: sessionRef.context };
+}
+
+export function conversationPrompt(): string {
+  return buildSystemPrompt(cvContext, SYSTEM_PROMPT, sessionRef.context);
+}
+
+let terminalResponder: ((text: string, prompt: string) => AsyncGenerator<string>) | undefined;
+
+export const speechTurn = new SpeechTurn((raw, startedAt) => {
+  if (!terminalResponder) {
+    const text = gate.accept(raw, startedAt);
+    if (!text) return;
+    void answerInterview("speech", text, referenceData(), startedAt);
+  } else {
+    const prompt = conversationPrompt();
+    const answer = terminalResponder;
+    void streamReply("", () => answer(raw, prompt));
+  }
+});
 
 function writeWav(data: Buffer, filePath: string): void {
   const dataSize = data.length;
@@ -59,8 +88,10 @@ function writeWav(data: Buffer, filePath: string): void {
   fs.writeFileSync(filePath, Buffer.concat([header, data]));
 }
 
+// The legacy command-line client still uses its platform's standalone binary.
 function transcribeFile(filePath: string): void {
   const session = sessionRef.id;
+  const complete = speechTurn.startTranscription();
   execFile(
     getWhisperCli(),
     ["-m", getWhisperModel(), "-f", filePath, "-ng", "-nt", "-np"],
@@ -70,6 +101,7 @@ function transcribeFile(filePath: string): void {
       if (session !== sessionRef.id) return;
 
       if (err) {
+        complete("");
         console.error("[whisper] failed:", err.message);
         eventBus.emit("message", {
           type: "error",
@@ -78,14 +110,25 @@ function transcribeFile(filePath: string): void {
         return;
       }
       const text = cleanTranscript(stdout);
-      if (!text) return;
-
-      console.log(text);
-      eventBus.emit("message", { type: "transcript", content: text });
-      currentTurn += (currentTurn ? " " : "") + text;
-      resetTurnTimer();
+      complete(text);
+      if (text) eventBus.emit("message", { type: "transcript", content: text });
     },
   );
+}
+
+async function recognize(buffer: Buffer, engine: Recognizer) {
+  const session = sessionRef.id;
+  const done = speechTurn.startTranscription();
+  try {
+    const text = cleanTranscript(await engine.transcribe(buffer));
+    if (session !== sessionRef.id || engine !== recognizer) return;
+    done(text);
+    if (text) eventBus.emit("message", { type: "transcript", content: text });
+  } catch {
+    if (session !== sessionRef.id || engine !== recognizer) return;
+    done("");
+    eventBus.emit("message", { type: "error", content: "Transcription failed. Pause and resume to restart speech recognition." });
+  }
 }
 
 // whisper prints bracketed or parenthesised tags for non-speech ("[BLANK_AUDIO]",
@@ -98,40 +141,19 @@ function cleanTranscript(raw: string): string {
     .trim();
 }
 
-function resetTurnTimer(): void {
-  if (turnTimer) clearTimeout(turnTimer);
-  turnTimer = setTimeout(async () => {
-    const text = currentTurn;
-    currentTurn = "";
-    turnTimer = null;
-    if (!text) return;
-    const prompt = buildSystemPrompt(cvContext, SYSTEM_PROMPT);
-    const session = sessionRef.id;
-    try {
-      for await (const chunk of askAI(text, prompt)) {
-        if (session !== sessionRef.id) return;
-        eventBus.emit("message", { type: "ai-chunk", content: chunk });
-      }
-    } catch (e) {
-      if (session !== sessionRef.id) return;
-      eventBus.emit("message", {
-        type: "error",
-        content: describeAiError(e),
-      });
-    } finally {
-      if (session === sessionRef.id) eventBus.emit("message", { type: "ai-done" });
-    }
-  }, 2000);
-}
-
 function flushSpeechSegment(): void {
-  if (speechBuffer.length === 0) return;
+  if (!speechFrames.length) return;
+  const speechBuffer = Buffer.concat(speechFrames);
 
   if (maxSegmentTimer) {
     clearTimeout(maxSegmentTimer);
     maxSegmentTimer = null;
   }
 
+  if (recognizer) {
+    void recognize(speechBuffer, recognizer);
+    return;
+  }
   const timestamp = Date.now();
   const filePath = path.join(os.tmpdir(), `freelymod-audio-${timestamp}.wav`);
   writeWav(speechBuffer, filePath);
@@ -142,7 +164,9 @@ function flushSpeechSegment(): void {
 }
 
 function resetSegmentState(): void {
-  speechBuffer = Buffer.alloc(0);
+  // Approximate the end of speech before the VAD's silence window.
+  speechTurn.endSpeech(Date.now() - silenceFrameCount * FRAME_DURATION_MS);
+  speechFrames = [];
   speechFrameCount = 0;
   silenceFrameCount = 0;
   segmentActive = false;
@@ -162,10 +186,12 @@ function processPcmFrame(frameBuf: Buffer): void {
   if (speaking) {
     silenceFrameCount = 0;
     speechFrameCount++;
-    speechBuffer = Buffer.concat([speechBuffer, copy]);
+    if (preRoll.length) { speechFrames.push(...preRoll); preRoll = []; }
+    speechFrames.push(copy);
 
     if (!segmentActive) {
       segmentActive = true;
+      speechTurn.beginSpeech();
       maxSegmentTimer = setTimeout(() => {
         if (segmentActive && speechFrameCount >= MIN_SPEECH_DURATION_FRAMES) {
           console.log(
@@ -180,9 +206,9 @@ function processPcmFrame(frameBuf: Buffer): void {
   } else {
     if (segmentActive) {
       silenceFrameCount++;
-      speechBuffer = Buffer.concat([speechBuffer, copy]);
+      speechFrames.push(copy);
 
-      if (silenceFrameCount >= SILENCE_TIMEOUT_FRAMES) {
+      if (silenceFrameCount >= (terminalResponder ? 25 : SILENCE_TIMEOUT_FRAMES)) {
         if (speechFrameCount >= MIN_SPEECH_DURATION_FRAMES) {
           console.log(
             `[vad] speech ended (${speechFrameCount * FRAME_DURATION_MS}ms)`,
@@ -195,6 +221,9 @@ function processPcmFrame(frameBuf: Buffer): void {
         }
         resetSegmentState();
       }
+    } else if (recognizer) {
+      preRoll.push(copy);
+      if (preRoll.length > PRE_ROLL_FRAMES) preRoll.shift();
     }
   }
 }
@@ -218,12 +247,10 @@ function processPcmData(data: Buffer): void {
 
 function resetSpeechState(): void {
   resetSegmentState();
+  gate.reset();
+  preRoll = [];
   alignBuffer = Buffer.alloc(0);
-  currentTurn = "";
-  if (turnTimer) {
-    clearTimeout(turnTimer);
-    turnTimer = null;
-  }
+  speechTurn.reset();
   vad?.reset();
 }
 
@@ -234,12 +261,15 @@ function resetSpeechState(): void {
  */
 export async function startPipeline(): Promise<void> {
   await reloadCvContext();
+  recognizer?.stop();
+  recognizer = new Recognizer();
   vad = new RmsVad();
   resetSpeechState();
 }
 
 /** Drop whatever was half heard, so a new session starts with nothing pending. */
 export function resetConversation(): void {
+  clearConversation();
   resetSpeechState();
 }
 
@@ -250,23 +280,25 @@ export function pushPcm(data: Buffer): void {
 
 export function stopPipeline(): void {
   if (!vad) return;
-  if (segmentActive && speechFrameCount >= MIN_SPEECH_DURATION_FRAMES) {
-    flushSpeechSegment();
-  }
+  recognizer?.stop();
+  recognizer = undefined;
   resetSpeechState();
   vad = null;
 }
 
-export async function reloadCvContext(): Promise<void> {
+export async function reloadCvContext(verifiedText?: string): Promise<void> {
+  const previous = cvContext;
   try {
-    cvContext = await loadCvContext();
+    cvContext = verifiedText ?? await loadCvContext();
   } catch (e) {
     cvContext = "";
     console.error("[cv] could not read background file:", e);
   }
+  if (previous !== cvContext) clearConversation();
 }
 
-export async function startAudioCapture(): Promise<void> {
+export async function startAudioCapture(answer: NonNullable<typeof terminalResponder>): Promise<void> {
+  terminalResponder = answer;
   if (child) {
     console.warn("audio-capture-helper already running");
     return;
@@ -280,6 +312,7 @@ export async function startAudioCapture(): Promise<void> {
   }
 
   await reloadCvContext();
+  speechTurn.setSpeed("relaxed");
   if (cvContext) {
     console.log("[cv] loaded background context");
   } else {
