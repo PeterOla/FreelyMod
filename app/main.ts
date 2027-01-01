@@ -407,6 +407,7 @@ async function saveSettings(input: SettingsInput, google?: { email: string; code
     if (typeof input.autoDeleteHistory === "boolean") patch.autoDeleteHistory = input.autoDeleteHistory;
     if (taskbarChanged) patch.showOnTaskbar = input.showOnTaskbar;
     const saved = await saveConfig(patch);
+    if (code) clearConversation();
     configureHistory(saved);
     speechTurn.setSpeed(patch.replySpeed);
     overlayWin?.setContentProtection(patch.hideFromCapture !== false);
@@ -645,7 +646,7 @@ function registerIpc(): void {
 function configureHistory(config: AppConfig) {
   connected = configured(config);
   const model = localModel(config);
-  setLocalConversation(!!model);
+  setLocalConversation(connected);
   history.configure(model, config.replySpeed ?? "balanced", config.autoDeleteHistory === true);
 }
 

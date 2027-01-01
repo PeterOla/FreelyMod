@@ -27,8 +27,6 @@ export function routingLabel(base: string, mode: ModelMode | undefined, input: I
   return (modelMode(mode) === "auto" ? "Automatic" : "Manual") + " · " + category;
 }
 
-// Only the owner's GPT-5.4 Mini profile opts into automatic routing. Custom models
-// and slots provisioned by the relay remain under their owner's control.
 export function replyModel(base: string, mode: ModelMode | undefined, input: Input) {
   if (base !== MINI || mode === "mini") return base;
   if (mode === "full") return FULL;

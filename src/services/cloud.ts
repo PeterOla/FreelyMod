@@ -1,6 +1,6 @@
 import { loadConfig, readAccessCode, readLocalOpenRouter, type AppConfig } from "./config.js";
 import type { Question } from "./screen-prompt.js";
-import { replyModel, routingLabel, SONNET } from "./model-routing.js";
+
 
 declare const __SAYKITE_PERSONAL__: boolean;
 
@@ -19,7 +19,7 @@ const problems: Record<string, string> = {
   format: "Check the question, background length and image size.",
   quota: "The provider reached its limit. Contact the owner or try again later.",
   input: "The provider rejected this input. Try a smaller crop or ask for a vision model.",
-  "provider-config": "The owner needs to check this code’s provider key and model.",
+  "provider-config": "The owner needs to check this code’s OpenRouter access.",
   empty: "The model gave no answer. Try rephrasing the question.",
 };
 function failure(key: string) {
@@ -91,15 +91,11 @@ export async function* askDesktop(data: Question, onModel?: (model: string, rout
       const credentials = readLocalOpenRouter(config);
       if (credentials) {
         const { generate } = await import("./provider.js");
-        const { prepareQuestion } = await import("./screen-prompt.js");
+        const { planAnswer } = await import("./answer-plan.js");
         try {
-          const model = replyModel(credentials.model, config.localModelMode, data);
-          onModel?.(model, routingLabel(credentials.model, config.localModelMode, data));
-          const prompt = prepareQuestion(data);
-          // Sonnet requires reasoning on OpenRouter. Match the benchmark on
-          // the first request and retain medium effort for code and deep dives.
-          if (model === SONNET && prompt.effort === "none") prompt.effort = "low";
-          yield* generate({ ...credentials, model }, { ...prompt, png: data.png }, signal);
+          const { model, route, request } = planAnswer(data, credentials.model, config.localModelMode);
+          onModel?.(model, route);
+          yield* generate({ ...credentials, model }, request, signal);
         } catch (err) {
           // Never send a provider exception or the request headers to the window.
           const status = (err as {status?: number} | null)?.status;
@@ -111,7 +107,6 @@ export async function* askDesktop(data: Question, onModel?: (model: string, rout
         return;
       }
     }
-    if (data.thread) throw new Error("The answer profile changed. Please repeat the question.");
     const code = readAccessCode(config);
     if (!code) throw new Error("Sign in to Saykite in Settings.");
     const res = await request(code, signal, JSON.stringify(data));
@@ -127,6 +122,7 @@ export async function* askDesktop(data: Question, onModel?: (model: string, rout
       while ((pos = buffer.indexOf("\n")) >= 0) {
         const frame = JSON.parse(buffer.slice(0, pos));
         buffer = buffer.slice(pos + 1);
+        if (typeof frame.model === "string") onModel?.(frame.model, frame.route);
         if (frame.error) throw failure(frame.error);
         if (frame.done === true) return;
         if (typeof frame.text === "string") yield frame.text;

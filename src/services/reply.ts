@@ -8,8 +8,7 @@ import { askDesktop } from "./cloud.js";
 let nextId = 0;
 let conversation: Conversation | undefined;
 
-// The private desktop has a local prompt builder. Keep the existing relay
-// wire format and never send local exchanges to a different account.
+// Keep recent turns in memory for the current account and session only.
 export function setLocalConversation(enabled: boolean) {
   if (enabled !== !!conversation) conversation = enabled ? new Conversation() : undefined;
 }

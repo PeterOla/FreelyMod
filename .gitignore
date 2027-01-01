@@ -27,3 +27,10 @@ freelymod-invites.json
 
 __pycache__/
 *.pyc
+
+# Credentials and local interview history
+*.sklog
+client_secret*.json
+credentials.json
+id_ed25519
+id_rsa
