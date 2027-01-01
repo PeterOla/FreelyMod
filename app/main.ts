@@ -19,7 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { answerInterview, clearConversation, setLocalConversation, streamReply } from "../src/services/reply.js";
 import { MINI, modelMode } from "../src/services/model-routing.js";
-import { askDesktop, cancelDesktopReplies, checkAccess, localModel, requestEmailCode, verifyEmailCode } from "../src/services/cloud.js";
+import { askDesktop, cancelDesktopReplies, checkAccess, localModel } from "../src/services/cloud.js";
 import { captureCurrentScreen, discardFrame, previewFrame, takeFrame } from "./screen.js";
 import {
   referenceData,
@@ -390,7 +390,7 @@ async function saveSettings(input: SettingsInput, google?: { email: string; code
       hideFromCapture: Boolean(input.hideFromCapture),
     };
 
-    const code = google?.code ?? (input.emailSignIn ? await verifyEmailCode(input.emailSignIn) : undefined);
+    const code = google?.code;
     if (code) {
       await checkAccess(code);
       patch.accessEnc = protectAccessCode(code);
@@ -399,7 +399,7 @@ async function saveSettings(input: SettingsInput, google?: { email: string; code
       patch.localModelMode = undefined;
     } else if (!configured(existing) && !taskbarChanged &&
       (typeof input.autoDeleteHistory !== "boolean" || input.autoDeleteHistory === (existing.autoDeleteHistory === true))) {
-      throw new Error("Sign in with Google or verify your registered email.");
+      throw new Error("Sign in with Google.");
     }
     if (!code && input.modelMode !== undefined && localModel(existing) === MINI) {
       patch.localModelMode = modelMode(input.modelMode);
@@ -612,7 +612,6 @@ function registerIpc(): void {
   ipcMain.on("data-dir:open", () => void shell.openPath(CONFIG_DIR));
 
   ipcMain.handle("settings:get", () => settingsState());
-  ipcMain.handle("settings:request-email-code", (_event, email: string) => requestEmailCode(email));
   ipcMain.handle("settings:google", (event, input: SettingsInput) => {
     if (!isOverlay(ownWindow(event))) throw new Error("Invalid window.");
     return connectGoogle(input);

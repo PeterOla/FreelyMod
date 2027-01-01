@@ -1,7 +1,7 @@
 {
   "name": "saykite",
   "productName": "Saykite",
-  "version": "1.6.8",
+  "version": "1.6.10",
   "description": "AI overlay for Windows meetings and interview practice with local Whisper transcription and live suggestions.",
   "homepage": "https://peterola.github.io/FreelyMod/",
   "repository": {

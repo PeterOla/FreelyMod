@@ -41,7 +41,6 @@ export interface SettingsInput {
   modelMode?: ModelMode;
   autoDeleteHistory?: boolean;
   replySpeed?: ReplySpeed;
-  emailSignIn?: { email: string; challenge: string; code: string };
   audioSource: AudioSourceMode;
   micDeviceId: string;
   hideFromCapture: boolean;
@@ -143,8 +142,7 @@ export interface Api {
   deleteHistory(id: string): Promise<void>;
   requestStatus(): void;
   getSettings(): Promise<SettingsState>;
-  requestEmailCode(email: string): Promise<string>;
-  signInWithGoogle(input: SettingsInput): Promise<{ state: SettingsState; status: "linked" | "unlinked" | "verify_inbox"; email: string }>;
+  signInWithGoogle(input: SettingsInput): Promise<{ state: SettingsState; status: "linked" | "unlinked" | "unsupported"; email: string }>;
   cancelGoogle(): void;
   saveSettings(input: SettingsInput): Promise<SettingsState>;
   pickCv(): Promise<{ state: SettingsState; error: string }>;

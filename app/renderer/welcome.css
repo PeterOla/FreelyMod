@@ -21,8 +21,7 @@ body:has(#welcome:not([hidden])) .overlay { display:none; }
 #welcome .welcome-tools button:hover { background:#ffffff15; }
 #welcome .google { color:#162036; font-weight:700; }
 #welcome .hint { margin:0 15px; min-height:20px; overflow-wrap:anywhere; }
-#welcome footer button, #welcomeEmail { color:#9bcaff; }
-#welcomeEmail { font-size:12px; margin-top:8px; }
+#welcome footer button { color:#9bcaff; }
 #welcome .card { margin-top:18px; }
 #welcome footer { margin-top:23px; }
 @media(max-height:570px){ #welcome .hero {height:158px} #welcome .kite {top:28px} #welcome .sky {top:-25px} }

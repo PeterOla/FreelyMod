@@ -1,10 +1,10 @@
 # Saykite for Windows
 
-[**Download for Windows x64**](https://github.com/PeterOla/FreelyMod/releases/latest/download/Saykite-Setup.exe) · [Release notes](https://github.com/PeterOla/FreelyMod/releases/tag/v1.6.8) · [Website and FAQ](https://peterola.github.io/FreelyMod/) · [Privacy policy](https://api.measuredtake.com/saykite/privacy)
+[**Download for Windows x64**](https://github.com/PeterOla/FreelyMod/releases/latest/download/Saykite-Setup.exe) · [Release notes](https://github.com/PeterOla/FreelyMod/releases/tag/v1.6.10) · [Website and FAQ](https://peterola.github.io/FreelyMod/) · [Privacy policy](https://api.measuredtake.com/saykite/privacy)
 
-**Saykite 1.6.8** automatically selects a model for each question. Follow-ups can include excerpts from up to four relevant exchanges in the current session. Formerly FreelyMod, Saykite is a free, open-source Windows overlay for meetings and interview practice, and an alternative to Cluely and LockedIn AI.
+**Saykite 1.6.10** automatically selects a model for each question. Follow-ups can include excerpts from up to four relevant exchanges in the current session. Formerly FreelyMod, Saykite is a free, open-source Windows overlay for meetings and interview practice, and an alternative to Cluely and LockedIn AI.
 
-The app is free to download. **A linked Saykite account is required for AI replies.** Sign in with the email registered by the person managing your access. The AI provider key stays on the server. Usage may incur charges on the provider account.
+The app is free to download. **A linked Saykite account is required for AI replies.** Sign in with Google using your linked Gmail or Google Workspace account. The AI provider key stays on the server. Usage may incur charges on the provider account.
 
 <a href="https://peterola.github.io/FreelyMod/"><img src="docs/assets/saykite.png" alt="Saykite showing a practice question and a suggested answer about automating a weekly sales report" width="400"></a>
 
@@ -18,7 +18,7 @@ The app is free to download. **A linked Saykite account is required for AI repli
 **Upgrading from FreelyMod?** Saykite installs separately. Quit FreelyMod from its tray menu so Saykite can use the keyboard shortcuts. On first launch, Saykite can copy your previous CV. Your old provider key stays in FreelyMod.
 
 <details>
-<summary>Verify the v1.6.8 download in PowerShell</summary>
+<summary>Verify the v1.6.10 download in PowerShell</summary>
 
 From the folder containing the installer, run the following command.
 
@@ -26,7 +26,7 @@ From the folder containing the installer, run the following command.
 Get-FileHash .\Saykite-Setup.exe -Algorithm SHA256
 ```
 
-The SHA-256 for the [v1.6.8 installer](https://github.com/PeterOla/FreelyMod/releases/download/v1.6.8/Saykite-Setup.exe) is `592139a81a0b1d15c2dd2703d0e4d34ef9e3165d4e065faddf2b906a48956915`. For later builds, check the checksum on the [latest release](https://github.com/PeterOla/FreelyMod/releases/latest).
+The SHA-256 for the [v1.6.10 installer](https://github.com/PeterOla/FreelyMod/releases/download/v1.6.10/Saykite-Setup.exe) is `8f20addf0a902610ee2f36159e8916e7d9b07d9d7a4013c7479153f3fdc9afc3`. For later builds, check the checksum on the [latest release](https://github.com/PeterOla/FreelyMod/releases/latest).
 
 </details>
 
