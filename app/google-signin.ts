@@ -7,7 +7,7 @@ const unavailable = "Google sign-in is unavailable. Try again or use your regist
 const invalid = "Could not confirm your Google account. Start sign-in again.";
 
 export type GoogleAccount = { email: string } & (
-  { status: "linked"; code: string } | { status: "unlinked" | "verify_inbox" }
+  { status: "linked"; code: string } | { status: "unlinked" | "unsupported" }
 );
 
 async function post(route: "start" | "finish", data: object, signal: AbortSignal) {
@@ -79,7 +79,7 @@ export async function signInWithGoogle(open: (url: string) => Promise<void>, can
     server.close();
     const { status, email, code: device } = await post("finish", { code, verifier, nonce, port }, signal);
     if (typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email)) throw new Error(invalid);
-    if (status === "unlinked" || status === "verify_inbox") return { email, status };
+    if (status === "unlinked" || status === "unsupported") return { email, status };
     if (status !== "linked" || typeof device !== "string" || !/^sky_[a-zA-Z0-9_-]{43}$/.test(device)) throw new Error(invalid);
     return { email, status, code: device };
   } catch (error) {

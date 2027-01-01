@@ -58,8 +58,8 @@ try {
   assert.ok(await $("#form").isHidden() && await $("#conversation").isHidden());
   assert.match(await $("#welcome").innerText(), /Coming soon/);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  await preview("welcome-167");
-  await click("#welcomeEmail");
+  await preview("welcome-169");
+  await click("#welcomeSettings");
   await visible("#form");
   assert.equal(await $("#showOnTaskbar").isChecked(), true);
   assert.ok(await $(".titlebar .logo").evaluate(img => img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width >= 24));
@@ -116,13 +116,6 @@ try {
         return Response.json({email:"alex@example.com",status:globalThis.googleCase,
           ...(globalThis.googleCase === "linked" ? {code:"sky_"+"a".repeat(43)} : {})});
       }
-      if (String(url).startsWith("https://api.measuredtake.com/v1/saykite/sign-in/")) {
-        const body = JSON.parse(options.body);
-        if (body.email !== "alex@example.com" || options.headers.Authorization) throw Error("Unexpected email payload");
-        if (String(url).endsWith("/request")) return Response.json({challenge:"x".repeat(43)}, {status:202});
-        if (body.code === "012345" && body.challenge === "x".repeat(43)) return Response.json({code:"sky_"+"a".repeat(43)});
-        return Response.json({}, {status:403});
-      }
       if(!String(url).startsWith("https://api.measuredtake.com/saykite/v1/")) throw Error("Unexpected endpoint");
       if (options.headers.Authorization!=="Bearer sky_"+"a".repeat(43)) return Response.json({error:"access"},{status:401});
       if (String(url).endsWith("/access")) return Response.json({ok:true});
@@ -151,10 +144,10 @@ try {
   assert.ok(await $("#conversation").isHidden());
   assert.ok(!JSON.parse(await readFile(path.join(profile,"config.json"),"utf8")).accessEnc);
   assert.equal((await page.evaluate(()=>window.saykite.getSettings())).connected,false);
-  await app.evaluate(()=>{globalThis.googleCase="verify_inbox"});
+  await app.evaluate(()=>{globalThis.googleCase="unsupported"});
   await click("#welcomeGoogle");
-  await page.waitForFunction(()=>document.getElementById("email").value==="alex@example.com");
-  await click("#cancel");
+  await page.waitForFunction(()=>document.getElementById("welcomeStatus").textContent.includes("Workspace"));
+  assert.equal(await $("#email, #sendCode, #pin, #welcomeEmail").count(),0);
   await app.evaluate(()=>{globalThis.googleCase="linked"});
   await click("#welcomeGoogle");
   await visible("#conversation");
@@ -166,23 +159,8 @@ try {
   assert.doesNotMatch(encrypted,/alex@example|sky_|fixture-google|xxxxxxx/);
   assert.ok(JSON.parse(encrypted).googleEmailEnc && JSON.parse(encrypted).accessEnc);
   await click("#disconnect");
-  await click("#welcomeEmail");
-  await page.waitForFunction(()=>document.querySelector("#email").required);
-  console.log("Google browser round trip, cancellation, unmatched and matched accounts, encrypted credentials and blue controls passed.");
-  assert.equal(await $("#code, #switchSignIn").count(),0);
-  await $("#email").fill("Alex@example.com");
-  await click("#sendCode");
-  await visible("#pin");
-  await $("#pin").fill("111111");
-  await click("#save");
-  await page.waitForFunction(()=>document.getElementById("message").textContent.includes("expired"));
-  await $("#email").fill("second@example.com");
-  assert.ok(await $("#pin").isHidden());
-  await $("#email").fill("alex@example.com");
-  await click("#sendCode");
-  await $("#pin").fill("012345");
-  await preview("email-sign-in");
-  await click("#save");
+  await visible("#welcomeGoogle");
+  await click("#welcomeGoogle");
   await visible("#conversation");
   await page.waitForFunction(() => document.getElementById("statusLabel").textContent === "Listening");
   // An installed instance may own the shortcuts. Clear only that startup
@@ -478,14 +456,14 @@ try {
   assert.ok(await page.locator("#autoDeleteHistory").isChecked());
   assert.ok(!await page.locator("#showOnTaskbar").isChecked());
   await page.locator("#disconnect").click();
-  await page.locator("#welcomeEmail").click();
-  await page.waitForFunction(()=>document.querySelector("#email").required);
+  await page.locator("#welcomeSettings").click();
+  await page.locator("#form").waitFor();
   assert.ok(!JSON.parse(await readFile(path.join(profile, "config.json"), "utf8")).accessEnc);
   await page.locator("#showOnTaskbar").check();
   await page.locator("#save").click();
   await page.locator("#welcome").waitFor();
   assert.equal(JSON.parse(await readFile(path.join(profile,"config.json"),"utf8")).showOnTaskbar, true);
-  await page.locator("#welcomeEmail").click();
+  await page.locator("#welcomeSettings").click();
   await page.locator("#form").waitFor();
   await page.locator("#autoDeleteHistory").uncheck();
   await page.locator("#save").click();

@@ -9,7 +9,6 @@ const api: Api = {
   hide: () => ipcRenderer.send("win:hide"),
   collapse: () => ipcRenderer.send("win:collapse"),
   getSize: () => ipcRenderer.invoke("win:get-size"),
-  requestEmailCode: (email) => ipcRenderer.invoke("settings:request-email-code", email),
   signInWithGoogle: (input) => ipcRenderer.invoke("settings:google", input),
   cancelGoogle: () => ipcRenderer.send("settings:cancel-google"),
   setSize: (width, height) => ipcRenderer.send("win:set-size", width, height),
