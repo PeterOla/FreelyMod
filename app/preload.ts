@@ -5,6 +5,7 @@ const api: Api = {
   onBus: (cb) => {
     ipcRenderer.on("bus", (_event, message) => cb(message));
   },
+  minimize: () => ipcRenderer.send("win:minimize"),
   hide: () => ipcRenderer.send("win:hide"),
   collapse: () => ipcRenderer.send("win:collapse"),
   getSize: () => ipcRenderer.invoke("win:get-size"),

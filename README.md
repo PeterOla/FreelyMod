@@ -1,8 +1,8 @@
 # Saykite for Windows
 
-[**Download for Windows x64**](https://github.com/PeterOla/FreelyMod/releases/latest/download/Saykite-Setup.exe) · [Release notes](https://github.com/PeterOla/FreelyMod/releases/tag/v1.6.6) · [Website and FAQ](https://peterola.github.io/FreelyMod/) · [Privacy policy](https://api.measuredtake.com/saykite/privacy)
+[**Download for Windows x64**](https://github.com/PeterOla/FreelyMod/releases/latest/download/Saykite-Setup.exe) · [Release notes](https://github.com/PeterOla/FreelyMod/releases/tag/v1.6.7) · [Website and FAQ](https://peterola.github.io/FreelyMod/) · [Privacy policy](https://api.measuredtake.com/saykite/privacy)
 
-**Saykite 1.6.6** brings the transcript, suggested replies and settings together in one window. Formerly FreelyMod, Saykite is a free, open-source Windows overlay for meetings and interview practice, and an alternative to Cluely and LockedIn AI.
+**Saykite 1.6.7** brings the transcript, suggested replies and settings together in one window. Formerly FreelyMod, Saykite is a free, open-source Windows overlay for meetings and interview practice, and an alternative to Cluely and LockedIn AI.
 
 The app is free to download. **A linked Saykite account is required for AI replies.** Sign in with the email registered by the person managing your access. The AI provider key stays on the server. Usage may incur charges on the provider account.
 
@@ -11,14 +11,14 @@ The app is free to download. **A linked Saykite account is required for AI repli
 ## Install and try it
 
 1. [Download Saykite-Setup.exe](https://github.com/PeterOla/FreelyMod/releases/latest/download/Saykite-Setup.exe) for 64-bit Windows (250 MB). The installer includes the English speech model. It is unsigned, so Windows may show a warning.
-2. Open Saykite. In **Settings**, pick **Microphone** for solo practice, **Computer audio** for a call or both. Review your background file before connecting.
-3. Select **Sign in with Google**. Use the email linked to your access. If you see **No key is linked**, ask the person managing your access to link that address, then sign in again. Some email addresses require an extra inbox check.
+2. On the welcome screen, select **Sign in with Google** and use the email linked to your access. Listening starts when you connect. **Buy credits** is coming soon.
+3. If you see **No active access**, ask the person managing your access to link your exact email, then sign in again.
 4. Listening starts when you connect. Ask “Tell me about a task you automated at work.” Pause to see your transcript and a suggested reply. Get permission before transcribing other people and follow the rules of your meeting or interview.
 
 **Upgrading from FreelyMod?** Saykite installs separately. Quit FreelyMod from its tray menu so Saykite can use the keyboard shortcuts. On first launch, Saykite can copy your previous CV. Your old provider key stays in FreelyMod.
 
 <details>
-<summary>Verify the v1.6.6 download in PowerShell</summary>
+<summary>Verify the v1.6.7 download in PowerShell</summary>
 
 From the folder containing the installer, run the following command.
 
@@ -26,7 +26,7 @@ From the folder containing the installer, run the following command.
 Get-FileHash .\Saykite-Setup.exe -Algorithm SHA256
 ```
 
-The SHA-256 for the [v1.6.6 installer](https://github.com/PeterOla/FreelyMod/releases/download/v1.6.6/Saykite-Setup.exe) is `98ed76464cbba50812993dd0d837dcc6ed69b01c1659fd4d154069d90f456fd5`. For later builds, check the checksum on the [latest release](https://github.com/PeterOla/FreelyMod/releases/latest).
+The SHA-256 for the [v1.6.7 installer](https://github.com/PeterOla/FreelyMod/releases/download/v1.6.7/Saykite-Setup.exe) is `7c4a3537412eff927e2a66459bd4e0718b5193bb9ee4761c616b6c797b35dd00`. For later builds, check the checksum on the [latest release](https://github.com/PeterOla/FreelyMod/releases/latest).
 
 </details>
 

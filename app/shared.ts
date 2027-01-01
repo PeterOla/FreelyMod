@@ -41,7 +41,6 @@ export interface SettingsInput {
   modelMode?: ModelMode;
   autoDeleteHistory?: boolean;
   replySpeed?: ReplySpeed;
-  code: string;
   emailSignIn?: { email: string; challenge: string; code: string };
   audioSource: AudioSourceMode;
   micDeviceId: string;
@@ -123,6 +122,7 @@ export interface ShotInput {
 
 export interface Api {
   onBus(cb: (message: BusMessage) => void): void;
+  minimize(): void;
   hide(): void;
   collapse(): void;
   getSize(): Promise<[number, number]>;

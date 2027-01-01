@@ -60,6 +60,7 @@ let tray: Tray | null = null;
 let quitting = false;
 let history: SessionHistory;
 
+let connected = false;
 let listening = false;
 let captureState: CaptureState = "paused";
 let captureDetail = "";
@@ -138,7 +139,7 @@ async function createOverlayWindow(config: AppConfig): Promise<void> {
   });
   win.on("show", rebuildTrayMenu);
   win.on("hide", rebuildTrayMenu);
-  await win.loadFile(path.join(RENDERER_DIR, "overlay.html"));
+  await win.loadFile(path.join(RENDERER_DIR, "overlay.html"), { hash: connected ? "" : "welcome" });
 }
 
 function showOverlay(): void {
@@ -166,6 +167,7 @@ function openSettings(): void {
 // ---------------------------------------------------------------- listening
 
 async function startListening(): Promise<void> {
+  if (!connected) { showOverlay(); return; }
   if (!overlayWin) return;
   const config = await loadConfig();
   await startPipeline();
@@ -231,6 +233,7 @@ export async function newSession(context = ""): Promise<void> {
 }
 
 function prepareSession(): void {
+  if (!connected) { showOverlay(); return; }
   expand();
   overlayWin?.show();
   overlayWin?.focus();
@@ -246,6 +249,7 @@ export async function ask(question: string): Promise<void> {
 }
 
 function prepareScreen() {
+  if (!connected) { showOverlay(); return; }
   // Read the draft without bringing the overlay in front of the target.
   sendToWindow({ type: "prepare-screen" });
 }
@@ -342,6 +346,7 @@ async function disconnect() {
     history.finish();
     resetConversation();
     await stopListening();
+    connected = false;
     await saveConfig({ accessEnc: undefined, googleEmailEnc: undefined, localOpenRouter: undefined, localModelMode: undefined });
     sendToWindow({ type: "session-reset" });
     return settingsState();
@@ -357,7 +362,7 @@ async function connectGoogle(input: SettingsInput) {
     controller.signal.throwIfAborted();
     const { email, status } = account;
     if (account.status === "linked") {
-      const state = await saveSettings({ ...input, emailSignIn: undefined, code: account.code }, email);
+      const state = await saveSettings(input, account);
       return { state, email, status };
     }
     if (status === "unlinked" && !configured(await loadConfig())) {
@@ -370,7 +375,7 @@ async function connectGoogle(input: SettingsInput) {
   }
 }
 
-async function saveSettings(input: SettingsInput, googleEmail?: string): Promise<SettingsState> {
+async function saveSettings(input: SettingsInput, google?: { email: string; code: string }): Promise<SettingsState> {
   if (saving) throw new Error("Settings are already being saved.");
   saving = true;
   try {
@@ -385,16 +390,16 @@ async function saveSettings(input: SettingsInput, googleEmail?: string): Promise
       hideFromCapture: Boolean(input.hideFromCapture),
     };
 
-    const code = input.emailSignIn ? await verifyEmailCode(input.emailSignIn) : input.code?.trim();
+    const code = google?.code ?? (input.emailSignIn ? await verifyEmailCode(input.emailSignIn) : undefined);
     if (code) {
       await checkAccess(code);
       patch.accessEnc = protectAccessCode(code);
-      patch.googleEmailEnc = googleEmail ? protectAccessCode(googleEmail) : undefined;
+      patch.googleEmailEnc = google ? protectAccessCode(google.email) : undefined;
       patch.localOpenRouter = undefined;
       patch.localModelMode = undefined;
     } else if (!configured(existing) && !taskbarChanged &&
       (typeof input.autoDeleteHistory !== "boolean" || input.autoDeleteHistory === (existing.autoDeleteHistory === true))) {
-      throw new Error("Sign in with your registered email or enter an access code.");
+      throw new Error("Sign in with Google or verify your registered email.");
     }
     if (!code && input.modelMode !== undefined && localModel(existing) === MINI) {
       patch.localModelMode = modelMode(input.modelMode);
@@ -515,6 +520,7 @@ function isOverlay(win: BrowserWindow | null): win is BrowserWindow {
 }
 
 function registerIpc(): void {
+  ipcMain.on("win:minimize", event => ownWindow(event)?.minimize());
   ipcMain.on("win:hide", (event) => ownWindow(event)?.hide());
 
   ipcMain.on("win:collapse", (event) => {
@@ -637,6 +643,7 @@ function registerIpc(): void {
 // ---------------------------------------------------------------- startup
 
 function configureHistory(config: AppConfig) {
+  connected = configured(config);
   const model = localModel(config);
   setLocalConversation(!!model);
   history.configure(model, config.replySpeed ?? "balanced", config.autoDeleteHistory === true);
@@ -733,7 +740,7 @@ async function start(): Promise<void> {
     } else await startListening();
   } else {
     await reloadCvContext();
-    openSettings();
+    overlayWin?.show();
   }
 
   if (!app.isPackaged) runSelfTest({

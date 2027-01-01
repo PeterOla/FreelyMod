@@ -84,7 +84,6 @@ export function runSelfTest(ctx: Context): void {
   if (process.env.FREELYMOD_TEST_SAVE === "1") {
     ctx
       .saveSettings({
-        code: "invalid-test-code",
         audioSource: "system",
         micDeviceId: "",
         hideFromCapture: true,
@@ -136,7 +135,7 @@ export function runSelfTest(ctx: Context): void {
               const $ = (id) => document.getElementById(id);
               const set = (id, value) => { $(id).value = value; $(id).dispatchEvent(new Event("change")); };
               set("audioSource", "both");
-              $("code").value = "invalid-test-code";
+              $("email").value = "invalid-email";
               $("form").requestSubmit();
               await new Promise((r) => setTimeout(r, 2500));
               return { message: $("message").textContent, hint: $("codeHint").textContent,

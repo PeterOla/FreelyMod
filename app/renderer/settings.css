@@ -13,6 +13,9 @@ legend { color: var(--accent); font-weight: 750; font-size: 13px; margin-bottom:
 #googleLogin:focus-visible { outline-offset: 3px; }
 #googleStatus { color: #c8d2db; }
 #privacyPolicy { color: var(--accent); height: 24px; }
+#payment { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); }
+.payment-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.payment-heading span { color: var(--accent); font-size: 11px; font-weight: 750; background: #295af529; border-radius: 12px; padding: 2px 9px; }
 #form .toggle-label + .toggle-label { margin-top: 10px; }
 .email-actions .secondary { flex: none; height: 36px; }
 #pinRow { margin-top: 9px; }

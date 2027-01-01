@@ -7,11 +7,9 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 const form = el<HTMLFormElement>("form");
 const conversation = el("conversation");
 const settingsBtn = el("settingsBtn");
-const code = el<HTMLInputElement>("code");
 const email = el<HTMLInputElement>("email");
 const pin = el<HTMLInputElement>("pin");
 const sendCode = el<HTMLButtonElement>("sendCode");
-const switchSignIn = el<HTMLButtonElement>("switchSignIn");
 const googleLogin = el<HTMLButtonElement>("googleLogin");
 const stopGoogle = el<HTMLButtonElement>("stopGoogle");
 const googleStatus = el("googleStatus");
@@ -32,7 +30,6 @@ let emailMode = false;
 function showRetention(): void {
   const needsAccess = !state.connected && autoDelete.checked === state.autoDeleteHistory &&
     showOnTaskbar.checked === state.showOnTaskbar;
-  code.required = !emailMode && needsAccess;
   email.required = emailMode && needsAccess;
   pin.required = !!challenge;
   el("retentionHint").textContent = !state.keyProtected ? "Session history is unavailable without Windows protection."
@@ -51,12 +48,10 @@ function showModelHint() {
 
 function chooseSignIn(byEmail: boolean) {
   emailMode = byEmail;
-  challenge = email.value = pin.value = code.value = "";
+  challenge = email.value = pin.value = "";
   email.disabled = el("emailRow").hidden = !emailMode;
-  code.disabled = el("codeRow").hidden = emailMode;
   pin.disabled = el("pinRow").hidden = true;
   sendCode.textContent = "Send code";
-  switchSignIn.textContent = emailMode ? "Use an access code instead" : "Sign in with email";
   showRetention();
   showSignInHint();
   message.textContent = "";
@@ -70,9 +65,7 @@ function showSignInHint() {
       ? "If this email is registered, check your inbox. Enter the code within 10 minutes and save."
       : "Or get a six-digit code at your registered email.")
       + (state.directModel ? " Signing in replaces the local OpenRouter key." : state.connected ? "" : " Saving starts listening.");
-  } else if (state.directModel) hint.textContent = "Your OpenRouter key is protected by Windows. Saving a cloud code removes the local copy.";
-  else hint.textContent = state.connected ? "Connected. Windows protects your sign-in on this PC."
-    : "Paste the private code beginning with sky_ from the owner. Saving starts listening.";
+  } else hint.textContent = "";
 }
 
 async function sendEmailCode() {
@@ -82,7 +75,7 @@ async function sendEmailCode() {
     message.textContent = "Enter your registered email address.";
     return;
   }
-  pending = sendCode.disabled = save.disabled = switchSignIn.disabled = email.readOnly = true;
+  pending = sendCode.disabled = save.disabled = email.readOnly = true;
   sendCode.textContent = "Sending…";
   message.textContent = "";
   try {
@@ -95,22 +88,27 @@ async function sendEmailCode() {
   } catch (err) { showError(err); }
   finally {
     sendCode.textContent = challenge ? "Resend" : "Send code";
-    pending = sendCode.disabled = save.disabled = switchSignIn.disabled = email.readOnly = false;
+    pending = sendCode.disabled = save.disabled = email.readOnly = false;
   }
 }
 
+function showPayment() {
+  el("payment").hidden = state.connected;
+  el("paymentStatus").textContent = "You’ll be able to buy credits in USD through Stripe. Sponsored accounts won’t need to pay.";
+}
+
 function showGoogleStatus() {
+  showPayment();
   googleStatus.textContent = state.directModel
     ? "Connecting a linked Google account replaces the local OpenRouter key on this PC."
     : state.googleEmail
       ? state.connected ? "Connected as " + state.googleEmail
-        : "Signed in as " + state.googleEmail + ". No key is linked. Ask the owner to add this address, then sign in again."
-      : "Saykite checks your Google email for a linked key. If it matches, listening starts. The key stays on the server.";
+        : "Signed in as " + state.googleEmail + ". No active access. Ask the owner to link this email, then sign in again."
+      : "Sign in with your registered Google account. Listening starts when access is confirmed.";
 }
 
 function currentSettings() {
   return {
-    code: code.value.trim(),
     ...(emailMode && challenge ? { emailSignIn: { email: email.value, challenge, code: pin.value } } : {}),
     ...(state.directModel === MINI ? { modelMode: modelMode(modelSelect.value) } : {}),
     audioSource: audioSource.value as AudioSourceMode,
@@ -124,13 +122,14 @@ function currentSettings() {
 
 async function googleSignIn() {
   if (pending) return;
-  pending = googleLogin.hidden = save.disabled = sendCode.disabled = switchSignIn.disabled = true;
+  pending = googleLogin.hidden = save.disabled = sendCode.disabled = true;
   stopGoogle.hidden = false;
   googleStatus.textContent = "Choose your Google account in your browser. Return here when finished.";
   message.textContent = "";
   try {
-    const result = await api.signInWithGoogle({ ...currentSettings(), code: "", emailSignIn: undefined });
+    const result = await api.signInWithGoogle({ ...currentSettings(), emailSignIn: undefined });
     state = result.state;
+    showPayment();
     if (result.status === "linked") {
       setSource(state.audioSource);
       pending = false;
@@ -140,7 +139,7 @@ async function googleSignIn() {
       email.value = result.email;
       googleStatus.textContent = "Google doesn’t manage this inbox. Use Send code below to confirm you still have access.";
     } else {
-      googleStatus.textContent = "Signed in as " + result.email + ". No key is linked. Ask the owner to add this address, then sign in again."
+      googleStatus.textContent = "Signed in as " + result.email + ". No active access. Ask the owner to link this email, then sign in again."
         + (state.connected ? " Your current connection is unchanged." : "");
       el("disconnect").hidden = !state.googleEmail && !state.connected;
     }
@@ -149,7 +148,7 @@ async function googleSignIn() {
     showError(err);
   } finally {
     stopGoogle.hidden = true;
-    pending = googleLogin.hidden = save.disabled = sendCode.disabled = switchSignIn.disabled = false;
+    pending = googleLogin.hidden = save.disabled = sendCode.disabled = false;
   }
 }
 
@@ -163,8 +162,6 @@ function showAccess(): void {
   showModelHint();
   const destination = state.directModel ? "directly to OpenRouter" : "through Saykite Cloud to your provider";
   el("privacyHint").textContent = `Audio stays on this PC. Questions, screenshots and included context go ${destination}. Personal answers use your CV and notes. General technical questions can omit both. Screen sends immediately. Use Crop to preview first.`;
-  code.placeholder = state.directModel ? "Optional · Switch to Saykite Cloud"
-    : state.connected ? "Leave blank to stay connected" : "Paste a Saykite code";
   showGoogleStatus();
   el("disconnect").hidden = !state.connected && !state.googleEmail;
 }
@@ -205,6 +202,51 @@ function showError(err: unknown): void {
   message.textContent = text.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 }
 
+const welcome = el("welcome");
+const welcomeButton = el<HTMLButtonElement>("welcomeGoogle");
+const welcomeStatus = el("welcomeStatus");
+
+function showWelcome() {
+  welcome.hidden = false;
+  welcomeStatus.textContent = state?.googleEmail
+    ? "No active access for " + state.googleEmail + ". Ask the owner to link this email, then sign in again."
+    : "Already have access? Use the email linked to your invite.";
+}
+
+async function welcomeLogin() {
+  if (pending) { api.cancelGoogle(); return; }
+  pending = true;
+  const original = welcomeButton.innerHTML;
+  welcomeButton.textContent = "Cancel sign-in";
+  el<HTMLButtonElement>("welcomeEmail").disabled = true;
+  welcomeStatus.textContent = "Choose your Google account in your browser.";
+  try {
+    const current = await api.getSettings();
+    const result = await api.signInWithGoogle({
+      audioSource: current.audioSource, micDeviceId: current.micDeviceId,
+      replySpeed: current.replySpeed, hideFromCapture: current.hideFromCapture,
+    });
+    state = result.state;
+    if (result.status === "linked") {
+      setSource(state.audioSource);
+      welcome.hidden = true;
+      conversation.hidden = false;
+    } else if (result.status === "verify_inbox") {
+      pending = false;
+      await open();
+      email.value = result.email;
+      googleStatus.textContent = "Use Send code to confirm access to this inbox.";
+    } else showWelcome();
+  } catch (err) {
+    showError(err);
+    welcomeStatus.textContent = message.textContent;
+  } finally {
+    pending = false;
+    welcomeButton.innerHTML = original;
+    el<HTMLButtonElement>("welcomeEmail").disabled = false;
+  }
+}
+
 async function open(): Promise<void> {
   if (pending || !form.hidden) return;
   state = await api.getSettings();
@@ -215,6 +257,7 @@ async function open(): Promise<void> {
   el("version").textContent = "v" + state.version;
   showFile(state);
   void fillMics(state.micDeviceId);
+  welcome.hidden = true;
   form.hidden = false;
   conversation.hidden = true;
   settingsBtn.setAttribute("aria-expanded", "true");
@@ -225,17 +268,28 @@ async function open(): Promise<void> {
 
 export function closeSettings(): void {
   if (pending || form.hidden) return;
-  challenge = email.value = pin.value = code.value = "";
+  challenge = email.value = pin.value = "";
   form.hidden = true;
   conversation.hidden = false;
   settingsBtn.setAttribute("aria-expanded", "false");
   el("newBtn").hidden = false;
-  settingsBtn.focus();
+  if (!state.connected) showWelcome();
+  else settingsBtn.focus();
   for (const id of ["transcripts", "messages"]) el(id).scrollTop = el(id).scrollHeight;
 }
 
 export function wireSettings(): void {
-  void api.getSettings().then((current) => setSource(current.audioSource));
+  if (location.hash === "#welcome") showWelcome();
+  void api.getSettings().then(current => {
+    setSource(current.audioSource);
+    if (!state) state = current;
+    if (!welcome.hidden && !pending) showWelcome();
+  });
+  welcomeButton.addEventListener("click", welcomeLogin);
+  el("welcomeEmail").addEventListener("click", () => void open());
+  el("welcomePrivacy").addEventListener("click", () => api.openPrivacy());
+  el("welcomeMin").addEventListener("click", () => api.minimize());
+  el("welcomeHide").addEventListener("click", () => api.hide());
   api.onBus((event) => {
     if (event.type === "open-settings") void open();
   });
@@ -252,11 +306,6 @@ export function wireSettings(): void {
   el("privacyPolicy").addEventListener("click", () => api.openPrivacy());
   googleLogin.addEventListener("click", googleSignIn);
   stopGoogle.addEventListener("click", () => api.cancelGoogle());
-  switchSignIn.addEventListener("click", () => {
-    if (pending) return;
-    chooseSignIn(!emailMode);
-    (emailMode ? email : code).focus();
-  });
   sendCode.addEventListener("click", sendEmailCode);
   email.addEventListener("input", () => {
     if (!challenge) return;
@@ -272,8 +321,8 @@ export function wireSettings(): void {
     pending = save.disabled = true;
     try {
       state = await api.disconnect();
-      showAccess();
-      email.focus();
+      pending = false;
+      closeSettings();
     } catch (err) { showError(err); }
     finally { pending = save.disabled = false; }
   });

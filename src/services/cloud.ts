@@ -27,7 +27,7 @@ function failure(key: string) {
 }
 
 async function request(code: string, signal: AbortSignal, body?: string) {
-  if (!/^sky_[A-Za-z0-9_-]{43}$/.test(code)) throw new Error("Enter a valid Saykite access code in Settings.");
+  if (!/^sky_[A-Za-z0-9_-]{43}$/.test(code)) throw new Error("Sign in again in Saykite Settings.");
   const res = await fetch(base + (body ? "reply" : "access"), {
     method: "POST", headers: { Authorization: "Bearer " + code, "Content-Type": "application/json" },
     ...(body ? { body } : {}), signal, redirect: "error", cache: "no-store",
